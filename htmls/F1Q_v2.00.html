@@ -2605,7 +2605,7 @@
       // Statik model name gösterimini güncelle
       var displayElem = document.getElementById('model-name-display');
       if (displayElem) {
-        displayElem.textContent = fullDeviceJson['model-name'] || '—';
+        displayElem.textContent = (fullDeviceJson.settings && fullDeviceJson.settings['model-name']) || fullDeviceJson['model-name'] || '—';
       }
 
       // İlk yüklemeden sonra preset değişikliklerinde info modal göster

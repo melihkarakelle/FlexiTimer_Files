@@ -1,0 +1,4256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>BMK FlexiTimer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        /* ============================================================
+           F1E v2.00 — Daylight / Colorblind-safe Light Theme
+           Palette: Okabe-Ito (colorblind-safe), high contrast for sun
+           ------------------------------------------------------------
+           --ink        : primary text (near-black, high contrast)
+           --paper      : page background (warm off-white)
+           --card       : card background (pure white)
+           Accents (Okabe-Ito): never rely on hue alone — always paired
+           with an icon + text label.
+           ============================================================ */
+        :root {
+            /* vw-based sizes with a floor: 4vw is only 12.8px on a 320px phone, too small at
+               arm's length in sunlight. clamp() keeps every text >= 14px. */
+            --base-font: clamp(15px, 4.0vw, 18px);
+            --small-font: clamp(14px, 3.5vw, 16px);
+            --title-font: clamp(20px, 5.4vw, 28px);
+            --base-padding: 2.4vw;
+            --base-margin: 2.4vw;
+
+            --ink:        #14181d;   /* primary text */
+            --ink-soft:   #44505c;   /* secondary text */
+            --ink-faint:  #6b7785;   /* hints / disabled */
+            --paper:      #eef1f5;   /* page bg */
+            --card:       #ffffff;   /* card bg */
+            --line:       #c3ccd6;   /* borders */
+            --line-soft:  #dde3ea;   /* subtle dividers */
+            --field:      #f4f7fa;   /* input bg */
+            --field-edge: #aab6c2;   /* input border */
+
+            /* Okabe-Ito accents */
+            --c-blue:     #0072B2;   /* servo */
+            --c-orange:   #D55E00;   /* steering */
+            --c-purple:   #8a4fbe;   /* pin */
+            --c-red:      #C0392B;   /* dt / danger */
+            --c-teal:     #009E73;   /* model / success */
+            --c-amber:    #B8860B;   /* highlight / time */
+            --c-blue-2:   #2D7DD2;   /* info */
+
+            --radius:     12px;
+            --radius-sm:  8px;
+            --shadow:     0 1px 3px rgba(20,30,45,0.12), 0 3px 10px rgba(20,30,45,0.08);
+            --shadow-lg:  0 8px 28px rgba(20,30,45,0.22);
+        }
+
+        @media screen and (min-width: 768px) {
+            :root {
+                --base-font: 16px;
+                --small-font: 14px;
+                --title-font: 26px;
+                --base-padding: 11px;
+                --base-margin: 11px;
+            }
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            background-color: var(--paper);
+            color: var(--ink);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            /* Bottom padding kept small: the version footer is now the last element and
+               provides its own spacing (previously a large gap was reserved below SAVE). */
+            padding: 0 var(--base-padding) var(--base-padding) var(--base-padding);
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            text-rendering: optimizeLegibility;
+            font-size: var(--base-font);
+            line-height: 1.45;
+        }
+
+        input, select, button {
+            font-family: inherit;
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
+        }
+
+        h1 {
+            color: var(--ink);
+            text-align: center;
+            font-size: var(--title-font);
+            font-weight: 800;
+            letter-spacing: -0.01em;
+            margin: 0 0 var(--base-margin) 0;
+        }
+
+        /* ---------- Cards / sections ---------- */
+        .section {
+            margin-bottom: calc(var(--base-margin) * 1.4);
+            padding: calc(var(--base-padding) * 1.3);
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+
+        .section-before-toggle { margin-bottom: calc(var(--base-margin) * 1.4); }
+
+        .section h2 {
+            color: var(--ink);
+            margin: 0 0 var(--base-margin) 0;
+            font-size: calc(var(--base-font) * 1.18);
+            font-weight: 800;
+            text-align: center;
+            letter-spacing: -0.01em;
+        }
+
+        /* Header section gets a colored top accent bar to read as a "panel" */
+        .section-before-toggle {
+            border-top: 4px solid var(--c-blue);
+        }
+
+        /* Divider + extra per-preset settings (steering, strobe) below the table. */
+        .preset-subsection-divider {
+            border: none;
+            border-top: 1px solid var(--line);
+            margin: calc(var(--base-margin) * 1.4) 0;
+        }
+        .preset-subsection {
+            margin-top: var(--base-margin);
+        }
+        /* Steering block (per preset) under the phase table. */
+        .steer-block h3 { text-align: center; margin-top: 4px; }
+
+        label {
+            display: block;
+            font-size: var(--base-font);
+            font-weight: 600;
+            color: var(--ink);
+            margin-bottom: calc(var(--base-margin) * 0.5);
+        }
+
+        /* ---------- Inputs ---------- */
+        input[type="text"],
+        input[type="number"],
+        select {
+            width: 100%;
+            padding: calc(var(--base-padding) * 1.0);
+            font-size: var(--base-font);
+            font-weight: 600;
+            margin-bottom: var(--base-margin);
+            border: 1.5px solid var(--field-edge);
+            border-radius: var(--radius-sm);
+            background-color: var(--field);
+            color: var(--ink);
+            box-sizing: border-box;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+        select {
+            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2344505c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            padding-right: 34px;
+        }
+
+        input[type="text"]:focus,
+        input[type="number"]:focus,
+        select:focus {
+            outline: none;
+            border-color: var(--c-blue);
+            box-shadow: 0 0 0 3px rgba(0,114,178,0.18);
+        }
+
+        input[type="checkbox"] {
+            width: 24px;
+            height: 24px;
+            vertical-align: middle;
+            margin-right: 10px;
+            accent-color: var(--c-blue);
+            cursor: pointer;
+        }
+
+        input[type="submit"] {
+            background-color: var(--c-teal);
+            color: #fff;
+            font-size: calc(var(--base-font) * 1.15);
+            font-weight: 800;
+            padding: calc(var(--base-padding) * 1.4);
+            border: none;
+            border-radius: var(--radius-sm);
+            width: 100%;
+            cursor: pointer;
+            margin-top: calc(var(--base-margin) * 2);
+            box-shadow: var(--shadow);
+        }
+        input[type="submit"]:active { transform: scale(0.99); }
+        /* Disabled while the timer would refuse a save (phone too far / model in flight). */
+        input[type="submit"]:disabled {
+            background-color: #9aa6b2;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            font-size: var(--base-font);
+            font-weight: 600;
+            margin: 15px 0;
+        }
+
+        /* ---------- Header row + settings gear ---------- */
+        .header-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            min-height: 56px;
+            padding: 10px 0 4px 0;
+            margin-bottom: 4px;
+        }
+        .header-row h1 {
+            margin: 0;
+            flex: 1;
+            text-align: center;
+            padding-right: 52px;
+        }
+        .settings-gear {
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 46px;
+            height: 46px;
+            cursor: pointer;
+            opacity: 0.85;
+            transition: opacity 0.2s, transform 0.3s;
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 50%;
+            padding: 8px;
+            box-shadow: var(--shadow);
+        }
+        .settings-gear:hover { opacity: 1; }
+        .settings-gear.active {
+            opacity: 1;
+            transform: translateY(-50%) rotate(90deg);
+            border-color: var(--c-blue);
+        }
+
+        /* ---------- Preset settings ---------- */
+        .model-name-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+            padding-left: 2px;
+        }
+        .model-name-container label { margin: 0; }
+        .model-name-container input {
+            border: 1.5px solid var(--field-edge);
+            background: var(--field);
+            color: var(--ink);
+            font-size: var(--base-font);
+            font-weight: 700;
+            padding: calc(var(--base-padding) * 0.7);
+            margin: 0;
+            border-radius: var(--radius-sm);
+            width: 50vw;
+            max-width: 200px;
+        }
+        .model-name-container input:focus {
+            outline: none;
+            border-color: var(--c-teal);
+            box-shadow: 0 0 0 3px rgba(0,158,115,0.18);
+        }
+        .model-name-static {
+            color: var(--c-teal);
+            font-size: var(--base-font);
+            font-weight: 800;
+        }
+
+        .preset-name-container { margin-bottom: 15px; }
+        .preset-name-container label {
+            display: block;
+            margin-bottom: 6px;
+            color: var(--ink);
+            font-size: var(--base-font);
+        }
+        .preset-controls {
+            display: flex;
+            gap: 8px;
+            align-items: stretch;
+        }
+        .preset-controls select {
+            flex: 1;
+            min-width: 0;
+            margin-bottom: 0;
+        }
+        .preset-btn {
+            width: 48px;
+            min-width: 48px;
+            min-height: 48px;
+            padding: 0;
+            font-size: 24px;
+            font-weight: bold;
+            border: none;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s;
+            color: #fff;
+            line-height: 1;
+            box-shadow: var(--shadow);
+        }
+        .add-btn { background-color: var(--c-teal); }
+        .add-btn:hover { background-color: #00855f; }
+        .add-btn:active { transform: scale(0.94); }
+        .delete-btn { background-color: var(--c-red); }
+        .delete-btn:hover { background-color: #a5281c; }
+        .delete-btn:active { transform: scale(0.94); }
+        .delete-btn:disabled {
+            background-color: var(--line);
+            color: var(--ink-faint);
+            cursor: not-allowed;
+            opacity: 0.7;
+            box-shadow: none;
+        }
+
+        .preset-buttons { display: flex; justify-content: space-between; }
+        .preset-buttons button {
+            width: 23%;
+            padding: 10px;
+            font-size: var(--base-font);
+            background-color: var(--field);
+            color: var(--ink);
+            border: 1px solid var(--line);
+            border-radius: var(--radius-sm);
+        }
+
+        /* ---------- Strobe pattern ---------- */
+        .strobe-pattern { margin: 8px 0 2px; }
+        /* "Disable strobe" — label left, toggle switch right, in a subtle card */
+        .strobe-disable-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin: 10px auto 2px;
+            max-width: 320px;
+            padding: 8px 14px;
+            background: var(--field);
+            border: 1px solid var(--line);
+            border-radius: var(--radius-sm);
+        }
+        .strobe-disable-label {
+            font-weight: 600;
+            border-bottom-style: dotted;
+        }
+        /* iOS-style toggle switch */
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 46px;
+            height: 26px;
+            flex: 0 0 auto;
+            margin: 0;
+        }
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .toggle-slider {
+            position: absolute;
+            inset: 0;
+            cursor: pointer;
+            background: #b6c0cc;
+            border-radius: 26px;
+            transition: background 0.2s ease;
+        }
+        .toggle-slider::before {
+            content: "";
+            position: absolute;
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            top: 3px;
+            background: #fff;
+            border-radius: 50%;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+            transition: transform 0.2s ease;
+        }
+        /* ON = strobe disabled → red, as a "turned off / danger" cue */
+        .toggle-switch input:checked + .toggle-slider {
+            background: var(--c-red);
+        }
+        .toggle-switch input:checked + .toggle-slider::before {
+            transform: translateX(20px);
+        }
+        .toggle-switch input:focus-visible + .toggle-slider {
+            box-shadow: 0 0 0 3px rgba(45,125,210,0.35);
+        }
+        /* Greyed-out pattern checkboxes + LED when the strobe is disabled */
+        .checkbox-group input[type="checkbox"]:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+        .strobe-container.strobe-off {
+            opacity: 0.55;
+        }
+        .strobe-container {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+        }
+        .checkbox-group {
+            display: flex;
+            gap: 2px;
+            justify-content: center;
+            align-items: center;
+            background: var(--field);
+            padding: 6px 8px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--line);
+        }
+        .checkbox-group input[type="checkbox"] {
+            width: calc(var(--base-font) * 1.9);
+            height: calc(var(--base-font) * 1.9);
+            margin: 0 1px;
+        }
+        .strobe-led {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background-color: #7a8694;
+            display: inline-block;
+            position: relative;
+            box-shadow: inset 0 -3px 7px rgba(0,0,0,0.35), 0 2px 4px rgba(0,0,0,0.2);
+            border: 2px solid #5d6772;
+            transition: all 0.05s ease;
+        }
+        .strobe-led.active {
+            background-color: #D55E00;
+            box-shadow: 0 0 14px rgba(213,94,0,0.85), 0 0 26px rgba(213,94,0,0.5);
+            border-color: #ff7a2a;
+        }
+
+        /* ---------- Timer grid ---------- */
+        .timer-grid {
+            display: grid;
+            grid-template-columns: 56px 76px repeat(4, 1fr);
+            gap: 1px;
+            background-color: var(--line);
+            border: 1px solid var(--line);
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            margin-top: 10px;
+        }
+        .timer-grid.hide-ru .ru-column,
+        .timer-grid.hide-tl .tl-column,
+        .timer-grid.hide-ww .ww-column,
+        .timer-grid.hide-ww2 .ww2-column { display: none; }
+
+        .timer-grid.hide-ru, .timer-grid.hide-tl,
+        .timer-grid.hide-ww, .timer-grid.hide-ww2 {
+            grid-template-columns: 56px 76px repeat(3, 1fr);
+        }
+        .timer-grid.hide-ru.hide-tl,
+        .timer-grid.hide-ru.hide-ww,
+        .timer-grid.hide-ru.hide-ww2,
+        .timer-grid.hide-tl.hide-ww,
+        .timer-grid.hide-tl.hide-ww2,
+        .timer-grid.hide-ww.hide-ww2 {
+            grid-template-columns: 56px 76px repeat(2, 1fr);
+        }
+        .timer-grid.hide-ru.hide-tl.hide-ww,
+        .timer-grid.hide-ru.hide-tl.hide-ww2,
+        .timer-grid.hide-ru.hide-ww.hide-ww2,
+        .timer-grid.hide-tl.hide-ww.hide-ww2 {
+            grid-template-columns: 56px 76px 1fr;
+        }
+        .timer-grid.hide-ru.hide-tl.hide-ww.hide-ww2 {
+            grid-template-columns: 56px 76px;
+        }
+
+        .timer-header {
+            background-color: var(--c-blue);
+            color: #fff;
+            padding: 6px 0;
+            text-align: center;
+            font-weight: 800;
+            font-size: var(--small-font);
+            border: none;
+        }
+        .timer-cell {
+            background-color: var(--card);
+            padding: 0;
+            margin: 0;
+            text-align: center;
+            display: flex;
+            align-items: stretch;
+            justify-content: stretch;
+        }
+        .timer-cell input {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            min-height: 44px;
+            padding: 8px 1px;
+            background-color: var(--card);
+            color: var(--ink);
+            border: none;
+            border-radius: 0;
+            text-align: center;
+            font-weight: 700;
+            -moz-appearance: textfield;
+            appearance: textfield;
+            font-size: var(--small-font);
+            box-sizing: border-box;
+        }
+        .timer-cell input:focus {
+            outline: 2px solid var(--c-blue);
+            outline-offset: -2px;
+        }
+        .timer-cell.function-name {
+            min-height: 44px;
+            padding: 6px 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            background-color: #eaf2f8;
+            color: var(--ink);
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+            transition: background-color 0.2s;
+        }
+        .timer-cell.function-name:hover { background-color: #d6e7f3; }
+        .timer-cell.function-name.phase-active {
+            background-color: var(--c-amber);
+            color: #fff;
+            box-shadow: inset 0 0 0 2px rgba(255,255,255,0.5);
+        }
+
+        .timer-grid-separator {
+            grid-column: 1 / -1;
+            height: 4px;
+            background: var(--c-blue);
+            opacity: 0.45;
+            margin: 0;
+        }
+
+        .timer-cell input[id$="-time"] {
+            text-align: right;
+            padding-right: 4px;
+        }
+        .timer-cell input[type="number"]::-webkit-inner-spin-button,
+        .timer-cell input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            appearance: none;
+            margin: 0;
+        }
+        .timer-cell input[type="number"] {
+            -moz-appearance: textfield;
+            appearance: textfield;
+        }
+        .timer-cell.disabled,
+        .timer-cell.disabled input,
+        .timer-cell.function-name.disabled {
+            color: var(--ink-faint) !important;
+            background-color: #f0f2f5;
+        }
+
+        /* ---------- Info label (clickable) ---------- */
+        /* The row title itself opens the info modal (no separate ⓘ icon).
+           A dotted underline hints that the title is clickable. */
+        .info-label {
+            cursor: pointer;
+            user-select: none;
+            transition: color 0.2s;
+            border-bottom: 1px dotted var(--c-blue-2);
+        }
+        .info-label:hover {
+            color: var(--c-blue-2);
+        }
+
+        /* ---------- Option rows (settings) ---------- */
+        .option-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+            padding: 0 4px;
+        }
+        .option-row label {
+            flex: 1;
+            margin: 0;
+            padding-right: 14px;
+        }
+        .option-row select,
+        .option-row input {
+            flex: 1;
+            width: auto;
+            margin: 0;
+        }
+
+        /* ---------- DT inputs / auto-dt ---------- */
+        .dt-input-row {
+            margin: 12px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 4px;
+        }
+        .dt-input-row label { margin: 0; flex: 1; padding-right: 14px; }
+        .dt-input-row input {
+            width: 120px;
+            margin: 0;
+            cursor: pointer;
+        }
+        .auto-dt-container {
+            margin-left: 8px;
+            padding: 10px 12px;
+            border-left: 4px solid var(--c-red);
+            background: #fbf1ef;
+            border-radius: var(--radius-sm);
+        }
+        .section h3 {
+            color: var(--ink);
+            padding-left: 4px;
+            margin-top: 18px;
+            margin-bottom: 10px;
+            font-size: calc(var(--base-font) * 1.05);
+            font-weight: 800;
+        }
+
+        /* ---------- Advanced settings container ---------- */
+        .advanced-settings-container {
+            background-color: var(--paper);
+            padding: 10px 6px;
+            border-radius: var(--radius);
+            border: 1px solid var(--line);
+            margin-bottom: 20px;
+            box-shadow: inset 0 1px 4px rgba(20,30,45,0.06);
+        }
+        .advanced-settings-container .section {
+            position: relative;
+            padding: 14px;
+            margin-bottom: 16px;
+            border: 1px solid var(--line);
+            border-left: 5px solid var(--c-blue);
+            border-radius: var(--radius);
+            background-color: var(--card);
+            box-shadow: var(--shadow);
+        }
+        .advanced-settings-container .section:last-child { margin-bottom: 6px; }
+        .advanced-settings-container h2 {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--line-soft);
+            color: var(--ink);
+        }
+        .advanced-settings-container h2::before {
+            font-size: calc(var(--base-font) * 1.25);
+            line-height: 1;
+        }
+
+        .settings-panel-title {
+            color: var(--ink);
+            font-size: calc(var(--base-font) * 1.35);
+            font-weight: 800;
+            text-align: center;
+            margin: 6px 0 12px 0;
+            padding-bottom: 8px;
+            border-bottom: 2px solid var(--line);
+        }
+
+        /* Per-section accent colors + icons (icon = primary cue, color secondary) */
+        #section-model { border-left-color: var(--c-teal); }
+        #section-model h2 { color: var(--c-teal); }
+        #section-model h2::before { content: "\1F3F7\FE0F"; }   /* 🏷️ */
+
+        #section-servo { border-left-color: var(--c-blue); }
+        #section-servo h2 { color: var(--c-blue); }
+        #section-servo h2::before { content: "\1F39B\FE0F"; }   /* 🎛️ */
+
+        #section-steer { border-left-color: var(--c-orange); }
+        #section-steer h2 { color: var(--c-orange); }
+        #section-steer h2::before { content: "\1F9ED"; }        /* 🧭 */
+
+        #section-pin   { border-left-color: var(--c-purple); }
+        #section-pin   h2 { color: var(--c-purple); }
+        #section-pin   h2::before { content: "\1F4D0"; }        /* 📐 */
+
+        #section-dt    { border-left-color: var(--c-red); }
+        #section-dt    h2 { color: var(--c-red); }
+        #section-dt    h2::before { content: "\23F1\FE0F"; }    /* ⏱️ */
+
+        /* ---------- Steering servo sub-card ---------- */
+        .sub-card {
+            margin-top: 14px;
+            padding: 14px;
+            border: 1px dashed var(--c-orange);
+            border-radius: var(--radius-sm);
+            background-color: #fdf6ef;
+        }
+        .sub-card h3 {
+            color: var(--c-orange);
+            margin: 0 0 14px 0;
+            padding-left: 0;
+            font-size: calc(var(--base-font) * 1.05);
+            font-weight: 800;
+            text-align: center;
+        }
+
+        /* ---------- Servo range row ---------- */
+        .servo-range-row {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            margin-bottom: 12px;
+            padding: 0 4px;
+            gap: 6px;
+        }
+        .servo-range-row label {
+            font-size: var(--small-font);
+            color: var(--ink-soft);
+            font-weight: 600;
+            margin: 0;
+            white-space: nowrap;
+        }
+        .servo-range-row input[type="text"] {
+            width: 72px;
+            padding: 7px;
+            font-size: var(--small-font);
+            font-weight: 700;
+            background-color: var(--field);
+            color: var(--ink);
+            border: 1.5px solid var(--field-edge);
+            border-radius: 6px;
+            text-align: center;
+            margin: 0;
+            -moz-appearance: textfield;
+            appearance: textfield;
+        }
+        .servo-range-row input[type="checkbox"] {
+            width: 24px;
+            height: 24px;
+            margin: 0;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .servo-range-row input::-webkit-outer-spin-button,
+        .servo-range-row input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            appearance: none;
+            margin: 0;
+        }
+        .servo-range-row .range-separator,
+        .servo-range-row .range-unit {
+            color: var(--ink-faint);
+            font-size: var(--small-font);
+            font-weight: 600;
+        }
+
+        /* ---------- Pin diagram ---------- */
+        .pin-diagram-svg {
+            width: 100%;
+            height: auto;
+            max-width: 100%;
+            display: block;
+            margin: 0;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+        }
+        .section:has(.pin-diagram-svg) {
+            padding: calc(var(--base-padding) * 1.3) calc(var(--base-padding) * 0.5) calc(var(--base-padding) * 0.5);
+        }
+        #s1-label, #s2-label, #s3-label, #s4-label, #s5-label, #s6-label {
+            font-size: 10px !important;
+        }
+
+        /* ============================================================
+           Modals (light theme, accent borders + icons)
+           ============================================================ */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(20, 28, 38, 0.55);
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+            z-index: 1000;
+            animation: fadeIn 0.2s ease-in;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .modal-overlay.show { display: flex; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideIn {
+            from { transform: translateY(-40px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .modal-dialog,
+        .modal-dialog-info,
+        .modal-dialog-add,
+        .modal-dialog-conflict,
+        .modal-dialog-number {
+            background-color: var(--card);
+            color: var(--ink);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-lg);
+            animation: slideIn 0.3s ease-out;
+            /* Number input modal — amber header (merged from the second definition) */
+            border: 2px solid var(--c-amber);
+            width: 90%;
+            max-width: 400px;
+            pointer-events: auto;
+        }
+
+        .modal-dialog {
+            border: 2px solid var(--c-red);
+            border-top: 6px solid var(--c-red);
+            padding: 20px;
+            max-width: 400px;
+            width: 90%;
+        }
+        .modal-header { display: flex; align-items: center; margin-bottom: 14px; gap: 10px; }
+        .modal-icon { font-size: 30px; }
+        .modal-title { color: var(--ink); font-size: 20px; font-weight: 800; margin: 0; }
+        .modal-body { color: var(--ink-soft); font-size: 16px; line-height: 1.5; margin-bottom: 20px; }
+        .modal-preset-name { color: var(--c-red); font-weight: 800; }
+        .modal-buttons { display: flex; gap: 10px; justify-content: flex-end; }
+
+        .modal-btn {
+            min-height: 48px;
+            padding: 11px 20px;
+            font-size: 16px;
+            border: none;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-weight: 800;
+            transition: all 0.15s;
+        }
+        .modal-btn-cancel { background-color: var(--field); color: var(--ink); border: 1px solid var(--line); }
+        .modal-btn-cancel:hover { background-color: var(--line-soft); }
+        .modal-btn-delete { background-color: var(--c-red); color: #fff; }
+        .modal-btn-delete:hover { background-color: #a5281c; }
+        .modal-btn-delete:active { transform: scale(0.95); }
+
+        /* Info modal — blue */
+        .modal-dialog-info {
+            border: 2px solid var(--c-blue-2);
+            border-top: 6px solid var(--c-blue-2);
+            padding: 16px;
+            max-width: 400px;
+            width: calc(100% - 40px);
+            max-height: 78vh;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            margin: auto;
+        }
+        .modal-header-info { display: flex; align-items: center; margin-bottom: 10px; gap: 10px; }
+        .modal-icon-info { font-size: 30px; }
+        .modal-title-info { color: var(--c-blue-2); font-size: 20px; font-weight: 800; margin: 0; }
+        .modal-body-info {
+            color: var(--ink-soft);
+            font-size: 16px;
+            line-height: 1.6;
+            margin-bottom: 6px;
+            white-space: pre-line;
+        }
+        .modal-body-info strong { color: var(--c-amber); font-weight: 800; }
+        .modal-btn-ok { background-color: var(--c-blue-2); color: #fff; width: 100%; }
+        .modal-btn-ok:hover { background-color: #1f6bb5; }
+
+        /* Add modal — teal */
+        .modal-dialog-add {
+            border: 2px solid var(--c-teal);
+            border-top: 6px solid var(--c-teal);
+            padding: 20px;
+            max-width: 400px;
+            width: 90%;
+        }
+        .modal-header-add { display: flex; align-items: center; margin-bottom: 14px; gap: 10px; }
+        .modal-icon-add { font-size: 30px; }
+        .modal-title-add { color: var(--c-teal); font-size: 20px; font-weight: 800; margin: 0; }
+        .modal-body-add { color: var(--ink-soft); font-size: 16px; line-height: 1.6; margin-bottom: 18px; }
+        .modal-input-group { margin-bottom: 15px; }
+        .modal-input-label { display: block; color: var(--c-teal); font-size: 14px; margin-bottom: 8px; font-weight: 800; }
+        .modal-input {
+            width: 100%;
+            padding: 12px;
+            font-size: 16px;
+            font-weight: 700;
+            background-color: var(--field);
+            color: var(--ink);
+            border: 2px solid var(--c-teal);
+            border-radius: var(--radius-sm);
+            box-sizing: border-box;
+        }
+        .modal-input:focus {
+            outline: none;
+            border-color: #00b386;
+            box-shadow: 0 0 0 3px rgba(0,158,115,0.22);
+        }
+        .modal-input-hint { display: block; color: var(--ink-faint); font-size: 14px; margin-top: 5px; }
+        .modal-btn-add { background-color: var(--c-teal); color: #fff; }
+        .modal-btn-add:hover { background-color: #00855f; }
+        .modal-btn-add:disabled { background-color: var(--line); color: var(--ink-faint); cursor: not-allowed; opacity: 0.8; }
+
+        /* Conflict modal — orange (warning) */
+        .modal-dialog-conflict {
+            border: 3px solid var(--c-orange);
+            border-top: 6px solid var(--c-orange);
+            padding: 20px;
+            max-width: 420px;
+            width: 90%;
+            animation: shake 0.5s ease-out;
+        }
+        .modal-header-conflict { display: flex; align-items: center; margin-bottom: 14px; gap: 12px; }
+        .modal-icon-conflict { font-size: 34px; animation: pulse 1.5s ease-in-out infinite; }
+        .modal-title-conflict { color: var(--c-orange); font-size: 22px; font-weight: 800; margin: 0; }
+        .modal-body-conflict { color: var(--ink); font-size: 16px; line-height: 1.7; margin-bottom: 18px; }
+        .conflict-detail {
+            background-color: var(--field);
+            border-left: 4px solid var(--c-red);
+            padding: 12px;
+            margin: 12px 0;
+            border-radius: 6px;
+        }
+        .conflict-pin { color: var(--c-orange); font-weight: 800; font-size: 18px; }
+        .conflict-component { color: var(--c-red); font-weight: 800; }
+        .conflict-attempted { color: var(--c-blue-2); font-weight: 800; }
+        .conflict-reverted { color: var(--c-teal); font-weight: 800; }
+        /* Shared layout for the error/conflict modal bodies (was inline). */
+        .modal-msg-text { color: #fff; font-size: 16px; line-height: 1.8; }
+        .modal-detail-block { margin: 15px 0; }
+        .modal-reverted-block { margin-top: 15px; padding-top: 15px; border-top: 1px solid #444; }
+        .modal-btn-conflict {
+            background: var(--c-orange);
+            color: #fff;
+            width: 100%;
+            padding: 14px;
+            font-size: 18px;
+            font-weight: 800;
+        }
+        .modal-btn-conflict:hover { background: #b85000; transform: translateY(-1px); }
+
+        /* Number input modal — amber header */
+        .modal-header-number {
+            background: var(--c-amber);
+            color: #fff;
+            padding: 9px;
+            border-radius: calc(var(--radius) - 2px) calc(var(--radius) - 2px) 0 0;
+            text-align: center;
+            font-weight: 800;
+        }
+        .modal-header-number h3 { margin: 0; text-align: center; font-size: 17px; }
+        .modal-body-number { padding: 12px; }
+        .number-display-area {
+            background-color: var(--field);
+            border: 2px solid var(--c-amber);
+            border-radius: 10px;
+            padding: 8px;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+        .previous-value-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--line);
+        }
+        .previous-value-label { color: var(--ink-faint); font-size: 14px; }
+        .previous-value-display {
+            color: var(--c-amber);
+            font-size: 15px;
+            font-weight: 700;
+            font-family: 'Courier New', monospace;
+            background-color: rgba(184,134,11,0.10);
+            padding: 2px 8px;
+            border-radius: 5px;
+        }
+        .number-display-value-container {
+            display: flex;
+            align-items: baseline;
+            justify-content: center;
+            gap: 5px;
+        }
+        .number-display-value {
+            color: var(--ink);
+            font-size: 26px;
+            font-weight: 800;
+            font-family: 'Courier New', monospace;
+            letter-spacing: 1px;
+        }
+        .number-display-unit { color: var(--c-amber); font-size: 15px; font-weight: 800; }
+        .number-controls { display: grid; gap: 6px; }
+        .increment-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+        .number-keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+        .number-btn {
+            background: var(--field);
+            border: 2px solid var(--field-edge);
+            color: var(--ink);
+            font-size: 19px;
+            font-weight: 800;
+            padding: 10px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: background 0.08s, border-color 0.08s, transform 0.05s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            min-height: 48px;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .number-btn:active { transform: scale(0.95); background: var(--line-soft); }
+        .number-btn-increment {
+            background: var(--c-teal);
+            border-color: var(--c-teal);
+            color: #fff;
+            font-size: 24px;
+            min-height: 48px;
+        }
+        .number-btn-increment:active { background: #00855f; }
+        .number-btn-special { background: var(--line-soft); font-size: 17px; }
+        .number-btn-special:active { background: var(--line); }
+        .number-btn-action {
+            background: var(--c-teal);
+            color: #fff;
+            border-color: var(--c-teal);
+            font-size: 18px;
+        }
+        .number-btn-action:active { background: #00855f; }
+        .number-btn-clear {
+            background: var(--c-red);
+            border-color: var(--c-red);
+            color: #fff;
+            font-size: 16px;
+        }
+        .number-btn-clear:active { background: #a5281c; }
+        .number-btn-test {
+            background: var(--c-blue);
+            border-color: var(--c-blue);
+            color: #fff;
+            font-size: 15px;
+            display: none;
+        }
+        .number-btn-test:active { background: #005a8c; }
+        .number-btn-test.test-success { background: var(--c-teal); border-color: var(--c-teal); }
+        .number-btn-test.test-error { background: var(--c-red); border-color: var(--c-red); }
+
+        .action-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .number-error-message {
+            background: var(--c-red);
+            color: #fff;
+            padding: 7px;
+            border-radius: 6px;
+            margin-top: 6px;
+            font-size: 14px;
+            text-align: center;
+            display: none;
+            animation: shake 0.5s;
+            line-height: 1.3;
+        }
+
+        .number-error-message.ok { background: var(--c-teal); animation: none; }
+        .number-error-message.neutral { background: var(--ink-soft); animation: none; }
+        .number-btn-test:disabled {
+            background: var(--line);
+            border-color: var(--line);
+            color: var(--ink-faint);
+            cursor: not-allowed;
+        }
+
+        /* Unsaved edits: a ring around SAVE so the pilot sees there is something to save. */
+        input[type="submit"].dirty { box-shadow: 0 0 0 3px var(--c-amber), var(--shadow); }
+
+        /* Save result line under SAVE (failure text stays until the next attempt). */
+        .save-status { margin-top: 10px; font-size: var(--base-font); font-weight: 700; text-align: center; }
+        .save-status:empty { display: none; }
+        .save-status.ok { color: var(--c-teal); }
+        .save-status.error {
+            color: #fff;
+            background: var(--c-red);
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+        }
+
+        /* Reload banner (data re-sent while editing) — non-blocking, stays on top while scrolling. */
+        .reload-banner {
+            display: none;
+            position: sticky;
+            top: 0;
+            z-index: 900;
+            margin: 8px 0;
+            padding: 12px;
+            background: #fff5d6;
+            border: 2px solid var(--c-amber);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+        .reload-banner.show { display: block; }
+        .reload-banner-text { font-weight: 800; color: var(--ink); margin-bottom: 10px; text-align: center; }
+        .reload-banner-buttons { display: flex; gap: 8px; }
+        .reload-banner-buttons .modal-btn { flex: 1; width: auto; padding: 10px 8px; }
+
+        /* ---------- Saving overlay ---------- */
+        .saving-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(20, 28, 38, 0.6);
+            z-index: 10000;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            gap: 18px;
+        }
+        .saving-overlay.active { display: flex; }
+        .saving-spinner {
+            width: 48px;
+            height: 48px;
+            border: 4px solid rgba(255,255,255,0.35);
+            border-top-color: var(--c-teal);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        .saving-text { color: #fff; font-size: 16px; font-weight: 700; letter-spacing: 1px; }
+
+        /* Version footer — faint grey but still legible, so the user always knows which
+           version they are on. Shows the config-form version; if a device is connected,
+           its firmware version is appended by updateVersionFooter(). */
+        .version-footer {
+            text-align: center;
+            color: var(--ink-faint);
+            font-size: 15px;
+            font-weight: 500;
+            letter-spacing: 0.3px;
+            padding: 16px 12px 12px;
+            margin: 4px 0 0;
+            border-top: 1px solid var(--line-soft);
+            user-select: text;
+        }
+        .version-footer .vf-sep { opacity: 0.5; margin: 0 6px; }
+        /* ============================================================
+           F1E additions: steering block, live heading strip, circle windows
+           ============================================================ */
+        select:disabled { opacity: 0.55; cursor: not-allowed; }
+        .option-row input.short-input {
+            flex: 0 0 auto;
+            width: 6em;
+            text-align: center;
+            cursor: pointer;
+        }
+        .field-note {
+            font-size: var(--small-font);
+            color: var(--ink-soft);
+            margin: -4px 4px 12px;
+            line-height: 1.4;
+        }
+        .field-note:empty { display: none; }
+        .field-note.warn { color: var(--c-red); font-weight: 700; }
+        .warn-box {
+            background: #fff5d6;
+            border: 1.5px solid var(--c-amber);
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+            font-size: var(--small-font);
+            font-weight: 600;
+            color: var(--ink);
+            margin: 4px 0 10px;
+            line-height: 1.4;
+        }
+        .warn-box small { display: block; font-weight: 500; color: var(--ink-soft); margin-top: 4px; }
+        .info-box {
+            margin-top: 14px;
+            background: #eef5fb;
+            border-left: 4px solid var(--c-blue-2);
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+            font-size: var(--small-font);
+            color: var(--ink);
+            line-height: 1.45;
+        }
+        .info-box ul { margin: 6px 0 0; padding-left: 20px; }
+        .info-box li { margin-bottom: 4px; }
+
+        /* Circle window rows: two stacked inputs in the time cell ("at" start, "for" length). */
+        .timer-cell.ci-cell { flex-direction: column; }
+        .ci-time { display: flex; align-items: center; flex: 1; }
+        .ci-time + .ci-time { border-top: 1px solid var(--line-soft); }
+        .ci-lbl {
+            flex: 0 0 auto;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--ink-faint);
+            padding-left: 4px;
+        }
+        .timer-cell .ci-time input { min-height: 30px; padding: 4px 4px 4px 1px; }
+        .timer-cell input[id$="-start"] { text-align: right; padding-right: 4px; }
+        .timer-cell .row-note {
+            align-self: center;
+            width: 100%;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--ink-faint);
+            text-align: center;
+            line-height: 1.2;
+        }
+
+        /* Status line under the phase table (circle windows) */
+        .table-status {
+            margin-top: 8px;
+            font-size: var(--small-font);
+            font-weight: 700;
+            padding: 8px 10px;
+            border-radius: var(--radius-sm);
+            line-height: 1.4;
+        }
+        .table-status:empty { display: none; }
+        .table-status.ok    { color: var(--c-teal); background: #e9f7f2; }
+        .table-status.warn  { color: var(--ink); background: #fff5d6; border: 1px solid var(--c-amber); }
+        .table-status.error { color: #fff; background: var(--c-red); }
+        .table-status div + div { margin-top: 4px; }
+
+        /* Steering gains: greyed while Steering is off */
+        .steer-gains.off { opacity: 0.45; pointer-events: none; }
+
+        /* Live heading strip */
+        .steer-live {
+            margin: 12px auto 8px;
+            max-width: 420px;
+            padding: 9px 12px;
+            border-radius: var(--radius-sm);
+            background: #e3f5ee;
+            color: var(--c-teal);
+            font-weight: 800;
+            font-size: var(--small-font);
+            text-align: center;
+            cursor: pointer;
+            font-variant-numeric: tabular-nums;
+        }
+        .steer-live.stale { background: var(--line-soft); color: var(--ink-faint); }
+        .steer-live .sep { opacity: 0.5; margin: 0 4px; }
+
+        /* Toggles: teal when on (steering active), amber for reverse */
+        .toggle-switch.toggle-teal input:checked + .toggle-slider { background: var(--c-teal); }
+        .toggle-switch.toggle-amber input:checked + .toggle-slider { background: var(--c-amber); }
+
+        .pin-extra {
+            text-align: center;
+            font-size: var(--small-font);
+            color: var(--ink-soft);
+            font-weight: 700;
+            margin: 8px 4px 2px;
+        }
+        .pin-extra:empty { display: none; }
+    </style>
+</head>
+<body>
+    <!-- Saving Overlay -->
+    <div id="savingOverlay" class="saving-overlay">
+        <div class="saving-spinner"></div>
+        <div class="saving-text">Saving...</div>
+    </div>
+
+    <!-- Shown when the app re-sends the timer data while there are unsaved edits for the same timer. -->
+    <div id="reloadBanner" class="reload-banner" role="status">
+        <div class="reload-banner-text">Timer data reloaded — you have unsaved changes.</div>
+        <div class="reload-banner-buttons">
+            <button type="button" class="modal-btn modal-btn-ok" onclick="keepDraft()">Keep my edits</button>
+            <button type="button" class="modal-btn modal-btn-cancel" onclick="discardDraftAndReload()">Discard and reload</button>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirmModal" class="modal-overlay">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <span class="modal-icon">⚠️</span>
+                <h3 class="modal-title">Delete Preset?</h3>
+            </div>
+            <div class="modal-body">
+                Are you sure you want to delete <span id="modalPresetName" class="modal-preset-name"></span>?
+                <br><br>
+                This action cannot be undone.
+            </div>
+            <div class="modal-buttons">
+                <button class="modal-btn modal-btn-cancel" onclick="closeConfirmModal(false)">Cancel</button>
+                <button class="modal-btn modal-btn-delete" onclick="closeConfirmModal(true)">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Info Modal -->
+    <div id="infoModal" class="modal-overlay">
+        <div class="modal-dialog-info">
+            <div class="modal-header-info">
+                <span class="modal-icon-info">ℹ️</span>
+                <h3 class="modal-title-info">Preset Deleted</h3>
+            </div>
+            <div class="modal-body-info">
+                The preset has been removed from the local configuration.
+                <br><br>
+                To make this change permanent, please <strong>click the SAVE button</strong> below to update the device.
+            </div>
+            <div class="modal-buttons">
+                <button class="modal-btn modal-btn-ok" onclick="closeInfoModal()">OK, Got it!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Preset Modal -->
+    <div id="addModal" class="modal-overlay">
+        <div class="modal-dialog-add">
+            <div class="modal-header-add">
+                <span class="modal-icon-add">➕</span>
+                <h3 class="modal-title-add">Add New Preset</h3>
+            </div>
+            <div class="modal-body-add">
+                Create a new preset based on the current configuration.
+            </div>
+            <div class="modal-input-group">
+                <label class="modal-input-label" for="addPresetInput">Preset Name</label>
+                <input
+                    type="text"
+                    id="addPresetInput"
+                    class="modal-input"
+                    placeholder="Enter preset name"
+                    maxlength="20"
+                    onkeyup="validateAddPresetInput()"
+                    onkeypress="if(event.key==='Enter'){confirmAddPreset();}"
+                >
+                <span class="modal-input-hint">Maximum 20 characters</span>
+            </div>
+            <div class="modal-buttons">
+                <button class="modal-btn modal-btn-cancel" onclick="closeAddModal()">Cancel</button>
+                <button id="addPresetConfirmBtn" class="modal-btn modal-btn-add" onclick="confirmAddPreset()" disabled>Add Preset</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Preset Changed Info Modal -->
+    <div id="presetChangedModal" class="modal-overlay">
+        <div class="modal-dialog-info">
+            <div class="modal-header-info">
+                <span class="modal-icon-info">🔄</span>
+                <h3 class="modal-title-info">Preset Changed</h3>
+            </div>
+            <div class="modal-body-info">
+                You have switched to <strong id="changedPresetName"></strong> preset.
+                <br><br>
+                To upload this change to the device, please <strong>click the SAVE button</strong> below.
+            </div>
+            <div class="modal-buttons">
+                <button class="modal-btn modal-btn-ok" onclick="closePresetChangedModal()">OK, Got it!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pin Conflict Warning Modal -->
+    <div id="pinConflictModal" class="modal-overlay">
+        <div class="modal-dialog-conflict">
+            <div class="modal-header-conflict">
+                <span class="modal-icon-conflict">⚠️</span>
+                <h3 class="modal-title-conflict">PIN CONFLICT!</h3>
+            </div>
+            <div class="modal-body-conflict">
+                <div class="conflict-detail">
+                    Pin <span class="conflict-pin" id="conflictPinNumber"></span> is already in use by:
+                    <br>
+                    <span class="conflict-component" id="conflictExistingComponent"></span>
+                </div>
+
+                <div class="modal-detail-block">
+                    <span class="conflict-attempted" id="conflictAttemptedComponent"></span> cannot use this pin.
+                </div>
+
+                <div class="modal-reverted-block">
+                    ✓ Reverted to: <span class="conflict-reverted" id="conflictRevertedValue"></span>
+                </div>
+            </div>
+            <div class="modal-buttons">
+                <button class="modal-btn modal-btn-conflict" onclick="closePinConflictModal()">OK, I Understand</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Function Info Modal -->
+    <div id="functionInfoModal" class="modal-overlay">
+        <div class="modal-dialog-info">
+            <div class="modal-header-info">
+                <span class="modal-icon-info" id="functionInfoIcon">ℹ️</span>
+                <h3 class="modal-title-info" id="functionInfoTitle">Function Info</h3>
+            </div>
+            <div class="modal-body-info" id="functionInfoBody">
+                <!-- Content will be dynamically populated -->
+            </div>
+            <div class="modal-buttons">
+                <button class="modal-btn modal-btn-ok" onclick="closeFunctionInfoModal()">Got it!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Number Input Modal -->
+    <div id="numberInputModal" class="modal-overlay">
+        <div class="modal-dialog-number">
+            <div class="modal-header-number">
+                <h3 id="numberInputTitle">Enter Time Value</h3>
+            </div>
+            <div class="modal-body-number">
+                <div class="number-display-area">
+                    <div class="previous-value-row">
+                        <span class="previous-value-label">Current:</span>
+                        <span class="previous-value-display" id="previousValueDisplay">0.00</span>
+                    </div>
+                    <div class="number-display-value-container">
+                        <span class="number-display-value" id="numberDisplayValue">_</span>
+                        <span class="number-display-unit" id="numberDisplayUnit">s</span>
+                    </div>
+                </div>
+                <div class="number-controls">
+                    <!-- Increment/Decrement buttons -->
+                    <div class="increment-buttons">
+                        <button type="button" class="number-btn number-btn-increment" onclick="decrementValue()">−</button>
+                        <button type="button" class="number-btn number-btn-increment" onclick="incrementValue()">+</button>
+                    </div>
+
+                    <!-- Number keypad (1-9, 0, .) -->
+                    <div class="number-keypad">
+                        <button type="button" class="number-btn" onclick="inputDigit('7')">7</button>
+                        <button type="button" class="number-btn" onclick="inputDigit('8')">8</button>
+                        <button type="button" class="number-btn" onclick="inputDigit('9')">9</button>
+
+                        <button type="button" class="number-btn" onclick="inputDigit('4')">4</button>
+                        <button type="button" class="number-btn" onclick="inputDigit('5')">5</button>
+                        <button type="button" class="number-btn" onclick="inputDigit('6')">6</button>
+
+                        <button type="button" class="number-btn" onclick="inputDigit('1')">1</button>
+                        <button type="button" class="number-btn" onclick="inputDigit('2')">2</button>
+                        <button type="button" class="number-btn" onclick="inputDigit('3')">3</button>
+
+                        <button type="button" class="number-btn number-btn-special" onclick="inputDigit('.')">.</button>
+                        <button type="button" class="number-btn" onclick="inputDigit('0')">0</button>
+                        <button type="button" class="number-btn number-btn-clear" onclick="deleteDigit()">⌫</button>
+                    </div>
+
+                    <!-- Error message -->
+                    <div id="numberErrorMessage" class="number-error-message"></div>
+
+                    <!-- Action buttons -->
+                    <div class="action-buttons" id="numberModalActionButtons">
+                        <button type="button" class="number-btn number-btn-clear" onclick="closeNumberInputModal()">Cancel</button>
+                        <button type="button" class="number-btn number-btn-test" id="numberTestBtn" onclick="testServoFromModal()">⚡ Test</button>
+                        <button type="button" class="number-btn number-btn-action" onclick="confirmNumberValue()">✓ OK</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="header-row">
+        <h1>F1E Model Configuration</h1>
+        <svg class="settings-gear" id="settingsGearBtn" viewBox="0 0 24 24" fill="#0072B2" xmlns="http://www.w3.org/2000/svg">
+            <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.48.48 0 00.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/>
+        </svg>
+    </div>
+
+    <form onsubmit="submitForm(event)">
+
+        <!-- Preset Settings -->
+        <div class="section section-before-toggle">
+            <h2>Preset Settings</h2>
+            
+            <div class="model-name-container">
+                <label>Model Name:</label>
+                <span id="model-name-display" class="model-name-static">—</span>
+            </div>
+
+            <div class="preset-name-container">
+                <label for="preset-selector">Select Preset:</label>
+                <div class="preset-controls">
+                    <select id="preset-selector" name="preset-selector" onchange="onPresetChanged()">
+                        <option value="">Loading presets...</option>
+                    </select>
+                    <button type="button" class="preset-btn add-btn" onclick="addNewPreset()" title="Add New Preset">+</button>
+                    <button type="button" class="preset-btn delete-btn" onclick="deleteCurrentPreset()" title="Delete Preset">−</button>
+                </div>
+                <input type="hidden" id="preset-name" name="preset-name">
+                <input type="hidden" id="preset-index" name="preset-index" value="1">
+            </div>
+
+            <!-- Time table — directly under the preset selector, no boxed "Time Settings" frame. -->
+            <div class="timer-grid">
+                    <div class="timer-header">Func.</div>
+                    <div class="timer-header">Time</div>
+                    <div class="timer-header ru-column" id="header-ru">RU (µs)</div>
+                    <div class="timer-header tl-column" id="header-tl">TL (µs)</div>
+                    <div class="timer-header ww-column" id="header-ww">WW (µs)</div>
+                    <div class="timer-header ww2-column" id="header-ww2">WW2 (µs)</div>
+
+                    <div class="timer-cell function-name" data-phase="on" title="Power-on position (ON mode)" onclick="showFunctionInfo('on')">On</div>
+                    <div class="timer-cell"></div>
+                    <div class="timer-cell ru-column">
+                        <input type="number" id="on-ru" name="on-ru" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell tl-column">
+                        <input type="number" id="on-tl" name="on-tl" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww-column">
+                        <input type="number" id="on-ww" name="on-ww" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww2-column">
+                        <input type="number" id="on-ww2" name="on-ww2" min="500" max="2500" value="1500">
+                    </div>
+
+                    <div class="timer-cell function-name" data-phase="lc" title="Armed / held before launch" onclick="showFunctionInfo('lc')">LC</div>
+                    <div class="timer-cell"></div>
+                    <div class="timer-cell ru-column">
+                        <input type="number" id="lc-ru" name="lc-ru" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell tl-column">
+                        <input type="number" id="lc-tl" name="lc-tl" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww-column">
+                        <input type="number" id="lc-ww" name="lc-ww" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww2-column">
+                        <input type="number" id="lc-ww2" name="lc-ww2" min="500" max="2500" value="1500">
+                    </div>
+
+                    <div class="timer-grid-separator"></div>
+
+                    <div class="timer-cell function-name" data-phase="bu" title="Bunt – length in s from launch" onclick="showFunctionInfo('bu')">BU</div>
+                    <div class="timer-cell">
+                        <input type="number" id="bu-time" name="bu-time" min="0" max="5" step="0.01" value="1.2">
+                    </div>
+                    <div class="timer-cell ru-column">
+                        <input type="number" id="bu-ru" name="bu-ru" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell tl-column">
+                        <input type="number" id="bu-tl" name="bu-tl" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww-column">
+                        <input type="number" id="bu-ww" name="bu-ww" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww2-column">
+                        <input type="number" id="bu-ww2" name="bu-ww2" min="500" max="2500" value="1500">
+                    </div>
+
+                    <div class="timer-cell function-name" data-phase="fg" title="Fast glide – length in s after BU (0 = skipped)" onclick="showFunctionInfo('fg')">FG</div>
+                    <div class="timer-cell">
+                        <input type="number" id="fg-time" name="fg-time" min="0" max="30" step="0.01" value="0">
+                    </div>
+                    <div class="timer-cell ru-column">
+                        <input type="number" id="fg-ru" name="fg-ru" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell tl-column">
+                        <input type="number" id="fg-tl" name="fg-tl" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww-column">
+                        <input type="number" id="fg-ww" name="fg-ww" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww2-column">
+                        <input type="number" id="fg-ww2" name="fg-ww2" min="500" max="2500" value="1500">
+                    </div>
+
+                    <div class="timer-grid-separator"></div>
+
+                    <div class="timer-cell function-name" data-phase="st" title="Steering – heading hold from the end of FG until DT" onclick="showFunctionInfo('st')">ST</div>
+                    <div class="timer-cell"><span class="row-note" id="st-from" title="ST starts after BU + FG">from 1.2 s</span></div>
+                    <div class="timer-cell ru-column">
+                        <input type="number" id="st-ru" name="st-ru" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell tl-column">
+                        <input type="number" id="st-tl" name="st-tl" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww-column">
+                        <input type="number" id="st-ww" name="st-ww" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww2-column">
+                        <input type="number" id="st-ww2" name="st-ww2" min="500" max="2500" value="1500">
+                    </div>
+
+                    <div class="timer-cell function-name" data-phase="ci1" title="Circle window 1 – start (s from launch) and length (0 = off)" onclick="showFunctionInfo('ci1')">CI1</div>
+                    <div class="timer-cell ci-cell">
+                        <div class="ci-time"><span class="ci-lbl">at</span><input type="number" id="ci1-start" name="ci1-start" min="0" max="600" step="0.1" value="60"></div>
+                        <div class="ci-time"><span class="ci-lbl">for</span><input type="number" id="ci1-time" name="ci1-time" min="0" max="120" step="0.1" value="0"></div>
+                    </div>
+                    <div class="timer-cell ru-column">
+                        <input type="number" id="ci1-ru" name="ci1-ru" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell tl-column">
+                        <input type="number" id="ci1-tl" name="ci1-tl" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww-column">
+                        <input type="number" id="ci1-ww" name="ci1-ww" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww2-column">
+                        <input type="number" id="ci1-ww2" name="ci1-ww2" min="500" max="2500" value="1500">
+                    </div>
+
+                    <div class="timer-cell function-name" data-phase="ci2" title="Circle window 2 – start (s from launch) and length (0 = off)" onclick="showFunctionInfo('ci2')">CI2</div>
+                    <div class="timer-cell ci-cell">
+                        <div class="ci-time"><span class="ci-lbl">at</span><input type="number" id="ci2-start" name="ci2-start" min="0" max="600" step="0.1" value="120"></div>
+                        <div class="ci-time"><span class="ci-lbl">for</span><input type="number" id="ci2-time" name="ci2-time" min="0" max="120" step="0.1" value="0"></div>
+                    </div>
+                    <div class="timer-cell ru-column">
+                        <input type="number" id="ci2-ru" name="ci2-ru" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell tl-column">
+                        <input type="number" id="ci2-tl" name="ci2-tl" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww-column">
+                        <input type="number" id="ci2-ww" name="ci2-ww" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww2-column">
+                        <input type="number" id="ci2-ww2" name="ci2-ww2" min="500" max="2500" value="1500">
+                    </div>
+
+                    <div class="timer-cell function-name" data-phase="ci3" title="Circle window 3 – start (s from launch) and length (0 = off)" onclick="showFunctionInfo('ci3')">CI3</div>
+                    <div class="timer-cell ci-cell">
+                        <div class="ci-time"><span class="ci-lbl">at</span><input type="number" id="ci3-start" name="ci3-start" min="0" max="600" step="0.1" value="180"></div>
+                        <div class="ci-time"><span class="ci-lbl">for</span><input type="number" id="ci3-time" name="ci3-time" min="0" max="120" step="0.1" value="0"></div>
+                    </div>
+                    <div class="timer-cell ru-column">
+                        <input type="number" id="ci3-ru" name="ci3-ru" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell tl-column">
+                        <input type="number" id="ci3-tl" name="ci3-tl" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww-column">
+                        <input type="number" id="ci3-ww" name="ci3-ww" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww2-column">
+                        <input type="number" id="ci3-ww2" name="ci3-ww2" min="500" max="2500" value="1500">
+                    </div>
+
+                    <div class="timer-grid-separator"></div>
+
+                    <div class="timer-cell function-name" data-phase="dt" title="De-thermalise – time from launch" onclick="showFunctionInfo('dt')">DT</div>
+                    <div class="timer-cell">
+                        <input type="number" id="dt-time" name="dt-time" min="10" max="900" step="0.1" value="300">
+                    </div>
+                    <div class="timer-cell ru-column">
+                        <input type="number" id="dt-ru" name="dt-ru" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell tl-column">
+                        <input type="number" id="dt-tl" name="dt-tl" min="500" max="2500" value="2000">
+                    </div>
+                    <div class="timer-cell ww-column">
+                        <input type="number" id="dt-ww" name="dt-ww" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww2-column">
+                        <input type="number" id="dt-ww2" name="dt-ww2" min="500" max="2500" value="1500">
+                    </div>
+
+                    <div class="timer-cell function-name" data-phase="pk" title="Park – time after DT" onclick="showFunctionInfo('pk')">Pk</div>
+                    <div class="timer-cell">
+                        <input type="number" id="pk-time" name="pk-time" min="1" max="60" step="0.5" value="2">
+                    </div>
+                    <div class="timer-cell ru-column">
+                        <input type="number" id="pk-ru" name="pk-ru" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell tl-column">
+                        <input type="number" id="pk-tl" name="pk-tl" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww-column">
+                        <input type="number" id="pk-ww" name="pk-ww" min="500" max="2500" value="1500">
+                    </div>
+                    <div class="timer-cell ww2-column">
+                        <input type="number" id="pk-ww2" name="pk-ww2" min="500" max="2500" value="1500">
+                    </div>
+                </div>
+            <div class="table-status" id="ci-status" role="status"></div>
+
+            <hr class="preset-subsection-divider">
+
+            <!-- Steering (per preset): heading hold on/off + gains, live heading strip, compass check. -->
+            <div class="preset-subsection steer-block" id="steer-block">
+                <h3><span class="info-label" onclick="showFunctionInfo('steering')">Steering</span></h3>
+                <div class="strobe-disable-row">
+                    <span class="info-label strobe-disable-label" onclick="showFunctionInfo('steering')">Steering (heading hold)</span>
+                    <label class="toggle-switch toggle-teal">
+                        <input type="checkbox" id="steering" name="steering" checked onchange="syncSteeringUI()">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <div class="steer-gains" id="steer-gains">
+                    <div class="dt-input-row">
+                        <label class="info-label" onclick="showFunctionInfo('steer-kp')">Kp (µs/°):</label>
+                        <input type="text" id="steer-kp" name="steer-kp" value="5" readonly onclick="openNumberInputModal(this, 'steer-kp')">
+                    </div>
+                    <div class="dt-input-row">
+                        <label class="info-label" onclick="showFunctionInfo('steer-ki')">Ki (µs/(°·s)):</label>
+                        <input type="text" id="steer-ki" name="steer-ki" value="0.5" readonly onclick="openNumberInputModal(this, 'steer-ki')">
+                    </div>
+                    <div class="dt-input-row">
+                        <label class="info-label" onclick="showFunctionInfo('steer-kd')">Kd (µs/(°/s)):</label>
+                        <input type="text" id="steer-kd" name="steer-kd" value="2" readonly onclick="openNumberInputModal(this, 'steer-kd')">
+                    </div>
+                    <div class="dt-input-row">
+                        <label class="info-label" onclick="showFunctionInfo('steer-deadband')">Deadband (°):</label>
+                        <input type="text" id="steer-deadband" name="steer-deadband" value="0" readonly onclick="openNumberInputModal(this, 'steer-deadband')">
+                    </div>
+                </div>
+                <div class="field-note" id="steer-note"></div>
+
+                <div class="steer-live stale" id="steer-live" role="status" onclick="showFunctionInfo('steer-live')">Heading —<span class="sep">·</span>Target —<span class="sep">·</span>Rudder —</div>
+                <div class="warn-box" id="compass-warn" style="display: none;">⚠️ Compass not calibrated: Timer Device Settings → Sensor Calibration<small>With Steering on, the timer refuses to arm until the compass is calibrated.</small></div>
+
+                <div class="info-box">
+                    <strong>Heading capture with the button</strong>
+                    <ul>
+                        <li>Point the model along the wanted heading and <strong>double-click</strong> the heading button: heading captured, timer armed (LC row).</li>
+                        <li>While armed, <strong>two short presses</strong> capture the heading again.</li>
+                        <li>Hold the button while holding the model: after 0.5 s the ready tone sounds. <strong>Release = launch.</strong> Releasing before the tone cancels (the timer stays armed). Held for more than 15 s = cancel.</li>
+                        <li>Steering starts after BU + FG and runs until DT. It uses only the compass direction and the flight time, never the position (FAI F1E.1).</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- ── Divider: strobe ── -->
+
+            <hr class="preset-subsection-divider">
+
+            <div class="preset-subsection">
+                <label>Strobe Pattern:</label>
+                <div class="strobe-pattern">
+                    <div class="strobe-container">
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="bit7" name="strobe-bit" value="128">
+                            <input type="checkbox" id="bit6" name="strobe-bit" value="64" checked>
+                            <input type="checkbox" id="bit5" name="strobe-bit" value="32">
+                            <input type="checkbox" id="bit4" name="strobe-bit" value="16" checked>
+                            <input type="checkbox" id="bit3" name="strobe-bit" value="8">
+                            <input type="checkbox" id="bit2" name="strobe-bit" value="4">
+                            <input type="checkbox" id="bit1" name="strobe-bit" value="2">
+                            <input type="checkbox" id="bit0" name="strobe-bit" value="1" checked>
+                        </div>
+                        <div id="strobeLed" class="strobe-led"></div>
+                    </div>
+                    <input type="hidden" id="strobe-value" name="strobe-value" value="81">
+                </div>
+                <!-- Disable strobe entirely. A disabled strobe is just strobe-value = 0 (no bit
+                     ever lights), so this needs no firmware change — it only forces the pattern
+                     to 0 and greys out the checkboxes. The last non-zero pattern is remembered
+                     so unchecking restores it. Label left, toggle switch right. -->
+                <div class="strobe-disable-row">
+                    <span class="info-label strobe-disable-label" onclick="showFunctionInfo('strobe-disable')">Disable strobe</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="strobe-disable" name="strobe-disable" onchange="onStrobeDisableChange()">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gizlenecek bölümler -->
+        <div id="advancedSettings" class="advanced-settings-container" style="display: none;">
+            <h1 class="settings-panel-title">Model Settings</h1>
+            <!-- Model Name -->
+            <div class="section" id="section-model">
+                <h2>Model Identity</h2>
+                <div class="option-row">
+                    <label for="model-name">Model Name:</label>
+                    <input type="text" id="model-name" name="model-name" placeholder="e.g., MyModel">
+                </div>
+            </div>
+            <!-- Servo configuration -->
+            <div class="section" id="section-servo">
+                <h2>Servo Configuration</h2>
+                <div class="option-row">
+                    <label for="ru-servo-pin" class="info-label" onclick="showFunctionInfo('ru-servo')">RU Servo Pin (steering):</label>
+                    <select id="ru-servo-pin" name="ru-servo-pin">
+                        <option value="0">Not Used</option>
+                        <option value="1" selected>S1</option>
+                        <option value="2">S2</option>
+                        <option value="3">S3</option>
+                        <option value="4">S4</option>
+                        <option value="5">S5</option>
+                        <option value="6">S6</option>
+                        <option value="7">S7</option>
+                        <option value="8">S8</option>
+                        <option value="9">S9</option>
+                    </select>
+                </div>
+                <div class="option-row">
+                    <label for="tl-servo-pin" class="info-label" onclick="showFunctionInfo('tl-servo')">TL Servo Pin (stab):</label>
+                    <select id="tl-servo-pin" name="tl-servo-pin">
+                        <option value="0">Not Used</option>
+                        <option value="1">S1</option>
+                        <option value="2">S2</option>
+                        <option value="3" selected>S3</option>
+                        <option value="4">S4</option>
+                        <option value="5">S5</option>
+                        <option value="6">S6</option>
+                        <option value="7">S7</option>
+                        <option value="8">S8</option>
+                        <option value="9">S9</option>
+                    </select>
+                </div>
+                <div class="option-row">
+                    <label for="ww-servo-pin" class="info-label" onclick="showFunctionInfo('ww-servo')">WW Servo Pin:</label>
+                    <select id="ww-servo-pin" name="ww-servo-pin">
+                        <option value="0">Not Used</option>
+                        <option value="1">S1</option>
+                        <option value="2">S2</option>
+                        <option value="3">S3</option>
+                        <option value="4">S4</option>
+                        <option value="5" selected>S5</option>
+                        <option value="6">S6</option>
+                        <option value="7">S7</option>
+                        <option value="8">S8</option>
+                        <option value="9">S9</option>
+                    </select>
+                </div>
+                <div class="option-row">
+                    <label for="ww2-servo-pin" class="info-label" onclick="showFunctionInfo('ww2-servo')">WW2 Servo Pin:</label>
+                    <select id="ww2-servo-pin" name="ww2-servo-pin">
+                        <option value="0" selected>Not Used</option>
+                        <option value="1">S1</option>
+                        <option value="2">S2</option>
+                        <option value="3">S3</option>
+                        <option value="4">S4</option>
+                        <option value="5">S5</option>
+                        <option value="6">S6</option>
+                        <option value="7">S7</option>
+                        <option value="8">S8</option>
+                        <option value="9">S9</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Steering & heading button (F1E) -->
+            <div class="section" id="section-steer">
+                <h2>Steering &amp; Heading Button</h2>
+                <div class="option-row">
+                    <label for="start-pin" class="info-label" onclick="showFunctionInfo('start-pin')">Heading Button Port:</label>
+                    <select id="start-pin" name="start-pin">
+                        <option value="0">Not Used</option>
+                        <option value="1">S1</option>
+                        <option value="2" selected>S2</option>
+                        <option value="3">S3</option>
+                        <option value="4">S4</option>
+                        <option value="5">S5</option>
+                        <option value="6">S6</option>
+                        <option value="7">S7</option>
+                        <option value="8">S8</option>
+                        <option value="9">S9</option>
+                    </select>
+                </div>
+                <div class="field-note" id="start-note">Push button from S to GND. Double-click = capture heading + arm; hold and release = launch.</div>
+
+                <div class="sub-card">
+                    <h3>Steering Servo (RU)</h3>
+                    <div class="strobe-disable-row">
+                        <span class="info-label strobe-disable-label" onclick="showFunctionInfo('steer-reverse')">Reverse steering</span>
+                        <label class="toggle-switch toggle-amber">
+                            <input type="checkbox" id="steer-reverse" name="steer-reverse">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="option-row" style="margin-top: 12px;">
+                        <label class="info-label" onclick="showFunctionInfo('steer-max-us')">Max Throw (± µs):</label>
+                        <input type="text" id="steer-max-us" name="steer-max-us" value="300" readonly class="short-input" onclick="openNumberInputModal(this, 'steer-max-us')">
+                    </div>
+                    <div class="field-note" id="steer-range-note"></div>
+                </div>
+
+                <div class="info-box">
+                    <strong>Wiring &amp; rules</strong>
+                    <ul>
+                        <li>Heading button: push button from S to GND on its port (internal pull-up).</li>
+                        <li>Compass: calibrate it in the app under Timer Device Settings → Sensor Calibration. With Steering on, the timer refuses to arm when the compass is missing or not calibrated.</li>
+                        <li>GPS is used only for the locator beacon; the steering never uses position (FAI F1E.1).</li>
+                        <li>No remote control except DT (RDT from the built-in receiver).</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Pin Header Layout bölümü -->
+            <div class="section" id="section-pin">
+                <h2>Pin Header Layout</h2>
+                <svg class="pin-diagram-svg" viewBox="0 0 300 170" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+                        <!-- ░ PCB background -->
+                        <rect x="0" y="0" width="300" height="138" fill="#1a472a"/>
+                        <!-- "TOP VIEW" label -->
+                        <text x="6" y="11" font-size="8" font-family="monospace" font-weight="bold" fill="#4ade80" letter-spacing="1" opacity="0.7">TOP VIEW</text>
+                        <text x="272" y="11" font-size="8" font-family="monospace" fill="#4ade80" opacity="0.5">👁</text>
+
+                        <!-- Connector housing -->
+                        <rect x="14" y="16" width="272" height="112" rx="5" ry="5" fill="#2a2a2a" stroke="#444" stroke-width="1.5"/>
+
+                        <!-- Copper pads — top row -->
+                        <circle cx="40"  cy="36" r="9" fill="#b87333" opacity="0.35"/>
+                        <circle cx="63"  cy="36" r="9" fill="#b87333" opacity="0.35"/>
+                        <circle cx="88"  cy="36" r="9" fill="#b87333" opacity="0.35"/>
+                        <circle cx="120" cy="36" r="9" fill="#b87333" opacity="0.35"/>
+                        <circle cx="143" cy="36" r="9" fill="#b87333" opacity="0.35"/>
+                        <circle cx="168" cy="36" r="9" fill="#b87333" opacity="0.35"/>
+                        <circle cx="200" cy="36" r="9" fill="#b87333" opacity="0.35"/>
+                        <circle cx="223" cy="36" r="9" fill="#b87333" opacity="0.35"/>
+                        <circle cx="248" cy="36" r="9" fill="#b87333" opacity="0.35"/>
+                        <!-- Copper pads — bottom row -->
+                        <circle cx="40"  cy="88" r="9" fill="#b87333" opacity="0.35"/>
+                        <circle cx="63"  cy="88" r="9" fill="#b87333" opacity="0.35"/>
+                        <circle cx="88"  cy="88" r="9" fill="#b87333" opacity="0.35"/>
+                        <circle cx="120" cy="88" r="9" fill="#b87333" opacity="0.35"/>
+                        <circle cx="143" cy="88" r="9" fill="#b87333" opacity="0.35"/>
+                        <circle cx="168" cy="88" r="9" fill="#b87333" opacity="0.35"/>
+                        <circle cx="200" cy="88" r="9" fill="#b87333" opacity="0.35"/>
+                        <circle cx="223" cy="88" r="9" fill="#b87333" opacity="0.35"/>
+                        <circle cx="248" cy="88" r="9" fill="#b87333" opacity="0.35"/>
+
+                        <!-- Top Row Pins: S6, S4, S2 -->
+                        <g class="pin-row">
+                            <rect x="30" y="26" width="18" height="18" rx="2" fill="#111" stroke="#555" stroke-width="1"/>
+                            <text x="39" y="38" font-size="11" text-anchor="middle" font-weight="bold" fill="#ddd">−</text>
+                            <rect x="54" y="26" width="18" height="18" rx="2" fill="#c0392b" stroke="#900" stroke-width="1"/>
+                            <text x="63" y="38" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">+</text>
+                            <rect x="79" y="26" width="18" height="18" rx="2" fill="#e6b800" stroke="#a07a00" stroke-width="1"/>
+                            <text x="88" y="38" font-size="10" text-anchor="middle" font-weight="bold" fill="#111">S6</text>
+                            <text x="63" y="56" font-size="9" text-anchor="middle" fill="#FFD700" id="s6-label"></text>
+
+                            <rect x="110" y="26" width="18" height="18" rx="2" fill="#111" stroke="#555" stroke-width="1"/>
+                            <text x="119" y="38" font-size="11" text-anchor="middle" font-weight="bold" fill="#ddd">−</text>
+                            <rect x="134" y="26" width="18" height="18" rx="2" fill="#c0392b" stroke="#900" stroke-width="1"/>
+                            <text x="143" y="38" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">+</text>
+                            <rect x="158" y="26" width="18" height="18" rx="2" fill="#e6b800" stroke="#a07a00" stroke-width="1"/>
+                            <text x="167" y="38" font-size="10" text-anchor="middle" font-weight="bold" fill="#111">S4</text>
+                            <text x="143" y="56" font-size="9" text-anchor="middle" fill="#FFD700" id="s4-label"></text>
+
+                            <rect x="190" y="26" width="18" height="18" rx="2" fill="#111" stroke="#555" stroke-width="1"/>
+                            <text x="199" y="38" font-size="11" text-anchor="middle" font-weight="bold" fill="#ddd">−</text>
+                            <rect x="214" y="26" width="18" height="18" rx="2" fill="#c0392b" stroke="#900" stroke-width="1"/>
+                            <text x="223" y="38" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">+</text>
+                            <rect x="238" y="26" width="18" height="18" rx="2" fill="#e6b800" stroke="#a07a00" stroke-width="1"/>
+                            <text x="247" y="38" font-size="10" text-anchor="middle" font-weight="bold" fill="#111">S2</text>
+                            <text x="223" y="56" font-size="9" text-anchor="middle" fill="#FFD700" id="s2-label">Heading Btn</text>
+                        </g>
+
+                        <!-- Bottom Row Pins: S5, S3, S1 -->
+                        <g class="pin-row">
+                            <rect x="30" y="78" width="18" height="18" rx="2" fill="#111" stroke="#555" stroke-width="1"/>
+                            <text x="39" y="90" font-size="11" text-anchor="middle" font-weight="bold" fill="#ddd">−</text>
+                            <rect x="54" y="78" width="18" height="18" rx="2" fill="#c0392b" stroke="#900" stroke-width="1"/>
+                            <text x="63" y="90" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">+</text>
+                            <rect x="79" y="78" width="18" height="18" rx="2" fill="#e6b800" stroke="#a07a00" stroke-width="1"/>
+                            <text x="88" y="90" font-size="10" text-anchor="middle" font-weight="bold" fill="#111">S5</text>
+                            <text x="63" y="108" font-size="9" text-anchor="middle" fill="#FFD700" id="s5-label">WW Servo</text>
+
+                            <rect x="110" y="78" width="18" height="18" rx="2" fill="#111" stroke="#555" stroke-width="1"/>
+                            <text x="119" y="90" font-size="11" text-anchor="middle" font-weight="bold" fill="#ddd">−</text>
+                            <rect x="134" y="78" width="18" height="18" rx="2" fill="#c0392b" stroke="#900" stroke-width="1"/>
+                            <text x="143" y="90" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">+</text>
+                            <rect x="158" y="78" width="18" height="18" rx="2" fill="#e6b800" stroke="#a07a00" stroke-width="1"/>
+                            <text x="167" y="90" font-size="10" text-anchor="middle" font-weight="bold" fill="#111">S3</text>
+                            <text x="143" y="108" font-size="9" text-anchor="middle" fill="#FFD700" id="s3-label">TL Servo</text>
+
+                            <rect x="190" y="78" width="18" height="18" rx="2" fill="#111" stroke="#555" stroke-width="1"/>
+                            <text x="199" y="90" font-size="11" text-anchor="middle" font-weight="bold" fill="#ddd">−</text>
+                            <rect x="214" y="78" width="18" height="18" rx="2" fill="#c0392b" stroke="#900" stroke-width="1"/>
+                            <text x="223" y="90" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">+</text>
+                            <rect x="238" y="78" width="18" height="18" rx="2" fill="#e6b800" stroke="#a07a00" stroke-width="1"/>
+                            <text x="247" y="90" font-size="10" text-anchor="middle" font-weight="bold" fill="#111">S1</text>
+                            <text x="223" y="108" font-size="9" text-anchor="middle" fill="#FFD700" id="s1-label">RU Servo</text>
+                        </g>
+
+                        <!-- PCB Board Edge -->
+                        <rect x="0" y="138" width="300" height="14" fill="#0f2d17"/>
+                        <line x1="0" y1="138" x2="300" y2="138" stroke="#e6b800" stroke-width="2.5" stroke-dasharray="8,4"/>
+                        <text x="150" y="148" font-size="8" font-family="monospace" font-weight="bold" text-anchor="middle" fill="#e6b800" letter-spacing="1.5" opacity="0.85">▼  PCB EDGE  ▼</text>
+
+                        <!-- Off-board zone -->
+                        <rect x="0" y="152" width="300" height="18" fill="#d0d4d8"/>
+                        <text x="150" y="163" font-size="7.5" font-family="monospace" text-anchor="middle" fill="#666" letter-spacing="0.5">pins point toward back of PCB</text>
+                </svg>
+                <div class="pin-extra" id="pin-extra-labels"></div>
+            </div>
+
+
+            <!-- DT Features bölümü -->
+            <div class="section" id="section-dt">
+                <h2>DT Features</h2>
+                <h3>Auto DT</h3>
+                <div class="auto-dt-container">
+                    <div class="dt-input-row">
+                        <label class="info-label" onclick="showFunctionInfo('max-sink')">Max Sink (m/s):</label>
+                        <input type="text" id="max-sink-value" name="max-sink-value" value="2" readonly onclick="openNumberInputModal(this, 'autodt-sink')">
+                    </div>
+                    <div class="dt-input-row">
+                        <label class="info-label" onclick="showFunctionInfo('max-altitude')">Max Altitude (m):</label>
+                        <input type="text" id="max-altitude-value" name="max-altitude-value" value="500" readonly onclick="openNumberInputModal(this, 'autodt-altitude')">
+                    </div>
+                    <div class="checkbox-label">
+                        <input type="checkbox" id="flip-loop-detection" name="flip-loop-detection">
+                        <label for="flip-loop-detection" class="info-label" onclick="showFunctionInfo('flip-loop-detection')">Flip & Loop Detection</label>
+                    </div>
+                </div>
+                <h3>On the Ground</h3>
+                <!-- Desk mode — a DEVICE setting (settings['desk-mode'], 1/0, default on). On the ground
+                     (not launched, not in PARK, below 5 m) the buzzer plays at 1/10 volume and the strobe
+                     at 5 % brightness (status LED not dimmed). -->
+                <div class="strobe-disable-row">
+                    <span class="info-label strobe-disable-label" onclick="showFunctionInfo('desk-mode')">Desk mode</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="desk-mode" name="desk-mode" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+            </div>
+            </div>
+        </div>
+
+        <!-- Submit Button -->
+        <input type="submit" value="SAVE">
+        <div id="saveStatus" class="save-status" role="status"></div>
+    </form>
+
+    <!-- Version footer (faint but legible). Config-form version is fixed; device firmware
+         version is filled in by updateVersionFooter() once the device JSON is loaded. -->
+    <div class="version-footer" id="versionFooter">
+        Form <span id="vfFormVersion">F1E v2.00</span>
+    </div>
+
+   <script>
+  // Global değişken - cihazdan gelen tüm JSON
+  var fullDeviceJson = null;
+  var MAX_PRESET_COUNT = 8;
+
+  // Eski pin değerlerini sakla (çakışma durumunda geri dönmek için)
+  const previousPinValues = {};
+
+  // Time input'ları için önceki değerleri sakla (validasyon için)
+  const previousTimeValues = {};
+
+  // Pin Conflict Validation with Revert
+  // changedElementId: Hangi select değişti
+  function validatePinAssignments(changedElementId) {
+    const usedPins = new Map(); // pin -> {name, elementId}
+
+    try {
+      // Tüm pin tanımları
+      const pinDefinitions = [
+        { id: 'ru-servo-pin', name: 'RU Servo' },
+        { id: 'tl-servo-pin', name: 'TL Servo' },
+        { id: 'ww-servo-pin', name: 'WW Servo' },
+        { id: 'ww2-servo-pin', name: 'WW2 Servo' }
+      ];
+
+      // F1E input on a servo port: the heading / start button
+      pinDefinitions.push({ id: 'start-pin', name: 'Heading Button' });
+
+      // 1. Önce değişmeyen pinleri topla
+      for (const def of pinDefinitions) {
+        if (def.id === changedElementId) continue; // Değişeni atla
+
+        const element = document.getElementById(def.id);
+        if (!element) continue;
+
+        const pin = parseInt(element.value);
+        if (pin === 0 || isNaN(pin)) continue; // Not Used pinleri atla
+
+        usedPins.set(pin, { name: def.name, elementId: def.id });
+      }
+
+      // 2. Şimdi değişen pin'i kontrol et
+      if (changedElementId) {
+        const changedElement = document.getElementById(changedElementId);
+        if (changedElement) {
+          const changedPin = parseInt(changedElement.value);
+
+          if (changedPin !== 0 && !isNaN(changedPin)) {
+            // Çakışma var mı?
+            if (usedPins.has(changedPin)) {
+              const existingPin = usedPins.get(changedPin);
+              const changedPinName = pinDefinitions.find(d => d.id === changedElementId)?.name || 'Unknown';
+
+              // ESKİ DEĞERE GERİ DÖN
+              const oldValue = previousPinValues[changedElementId] || '0';
+              changedElement.value = oldValue;
+
+              // Güzel modal ile kullanıcıya bildir
+              showPinConflictModal(changedPin, existingPin.name, changedPinName, oldValue);
+
+              console.warn(`⚠️ Pin conflict: ${changedPinName} tried Pin ${changedPin}, already used by ${existingPin.name}. Reverted to ${oldValue}`);
+
+              // Diyagramı güncelle (eski değerle)
+              updatePinDiagram();
+              return;
+            }
+          }
+
+          // Çakışma yok, yeni değeri kaydet
+          previousPinValues[changedElementId] = changedElement.value;
+        }
+      }
+
+    } catch (error) {
+      console.error('❌ Error validating pins:', error);
+    }
+
+    return [];
+  }
+
+  // Rows greyed out when their length is 0: FG (skipped) and the circle windows CI1–CI3 (off).
+  // On, LC and ST have no time; BU, DT and PK are never greyed.
+  var SKIPPABLE_ROWS = ['fg', 'ci1', 'ci2', 'ci3'];
+
+  function updateTimerRowDisabledState(phaseId) {
+    const timeInput = document.getElementById(`${phaseId}-time`);
+    if (!timeInput || SKIPPABLE_ROWS.indexOf(phaseId) === -1) return;
+
+    const isDisabled = (parseFloat(timeInput.value) || 0) === 0;
+
+    const nameCell = document.querySelector(`.timer-cell.function-name[data-phase="${phaseId}"]`);
+    const timeCell = timeInput.closest('.timer-cell');
+    const ruCell = document.getElementById(`${phaseId}-ru`)?.parentElement;
+    const tlCell = document.getElementById(`${phaseId}-tl`)?.parentElement;
+    const wwCell = document.getElementById(`${phaseId}-ww`)?.parentElement;
+    const ww2Cell = document.getElementById(`${phaseId}-ww2`)?.parentElement;
+
+    [nameCell, timeCell, ruCell, tlCell, wwCell, ww2Cell].filter(c => c).forEach(cell => {
+      cell.classList.toggle('disabled', isDisabled);
+    });
+  }
+
+  // Update all timer rows on page load or data change
+  function updateAllTimerRowsDisabledState() {
+    SKIPPABLE_ROWS.forEach(function(phase) { updateTimerRowDisabledState(phase); });
+  }
+
+  // Called by the app when the save sequence has ended. success = the timer confirmed every write
+  // (it restarts now). On failure [message] says why; the form keeps all edits, so SAVE can simply
+  // be pressed again and sends the same values.
+  // Link status pushed by the app (app 1.0.2+22, every ~2 s while the form is open): can the timer be
+  // changed from here right now? Shown on the SAVE button itself, which is disabled when the phone
+  // is too far or the model is in flight. Until the app reports anything, SAVE works as before.
+  var linkState = { canSave: true, label: '' };
+  var saveBusy = false;     // saving, or showing a result — the button text belongs to that meanwhile
+
+  function onLinkStatusUpdate(canSave, label) {
+    linkState = { canSave: !!canSave, label: label || '' };
+    if (!saveBusy) renderSaveButton();
+  }
+
+  function renderSaveButton() {
+    var b = document.querySelector('input[type="submit"]');
+    if (!b) return;
+    b.style.backgroundColor = '';
+    b.disabled = !linkState.canSave;
+    b.value = linkState.label || 'SAVE';
+  }
+
+  function onSaveComplete(success, message) {
+    document.getElementById('savingOverlay').classList.remove('active');
+    var saveButton = document.querySelector('input[type="submit"]');
+    saveButton.disabled = false;
+    saveBusy = true;
+
+    if (success) {
+      saveButton.value = 'SAVED ✓';
+      saveButton.style.backgroundColor = 'var(--c-teal)';
+      setSaveStatus('ok', message || 'Saved. The timer restarts with the new settings.');
+      setDirty(false);
+      if (fullDeviceJson) {
+        fullDeviceJson._originalPresetIndices = fullDeviceJson.presets.map(function(p) { return p['preset-index']; });
+      }
+      savedMappingSnapshot = readServoMapping();
+      refreshServoTestAvailability();
+      setTimeout(function() {
+        saveBusy = false;
+        renderSaveButton();
+      }, 2000);
+    } else {
+      saveButton.value = 'SAVE FAILED ✗';
+      saveButton.style.backgroundColor = 'var(--c-red)';
+      var reason = (message || 'The save did not complete').replace(/[.\s]+$/, '');
+      setSaveStatus('error', reason + '. Your changes are still here — press SAVE to try again.');
+      setTimeout(function() {
+        saveBusy = false;
+        renderSaveButton();
+      }, 3000);
+    }
+  }
+
+  function setSaveStatus(kind, text) {
+    var el = document.getElementById('saveStatus');
+    if (!el) return;
+    el.className = 'save-status' + (kind ? ' ' + kind : '');
+    el.textContent = text || '';
+  }
+
+  // Flutter'dan tüm JSON'u al ve preset selector'ı doldur
+  // Footer: config-form version is fixed in the HTML; append the connected device's firmware
+  // version (settings['firmware-version']) when available so the user sees exactly what is
+  // running on the timer vs. which form they are editing with.
+  function updateVersionFooter() {
+    var footer = document.getElementById('versionFooter');
+    if (!footer) return;
+    var formVer = (document.getElementById('vfFormVersion') || {}).textContent || '';
+    var fwVer = (fullDeviceJson && fullDeviceJson.settings && fullDeviceJson.settings['firmware-version']) || '';
+    var html = 'Form <span id="vfFormVersion">' + formVer + '</span>';
+    if (fwVer) {
+      // Normalize "1.24" → "v1.24" for display consistency with the form version.
+      var fwDisplay = (/^v/i.test(fwVer)) ? fwVer : ('v' + fwVer);
+      html += '<span class="vf-sep">•</span>Device ' + fwDisplay;
+    }
+    footer.innerHTML = html;
+  }
+
+  // ===== App bridge =====
+  // Every message to the app goes through here. Messages: FORM_READY (once, page scripts ready),
+  // FORM_LOADED / FORM_ERROR (result of initializeWithFullJson), SET_SERVO_POS (Test buttons) and the
+  // save payload {settings, presets, selected-preset-index, deleted-presets}.
+  function postToApp(obj) {
+    if (typeof FormChannel === 'undefined' || !FormChannel.postMessage) return false;
+    try {
+      FormChannel.postMessage(JSON.stringify(obj));
+      return true;
+    } catch (e) {
+      console.error('❌ FormChannel postMessage failed:', e);
+      return false;
+    }
+  }
+
+  function reportFormError(message) {
+    console.error('❌ ' + message);
+    showMessage('⚠️', 'Configuration not loaded', message);
+    postToApp({ FORM_ERROR: message });
+  }
+
+  // ===== Unsaved-edit tracking =====
+  var formDirty = false;
+  function setDirty(dirty) {
+    formDirty = !!dirty;
+    var saveButton = document.querySelector('input[type="submit"]');
+    if (saveButton) saveButton.classList.toggle('dirty', formDirty);
+  }
+  window.isFormDirty = function() { return formDirty; };
+
+  // Device data that arrived while the user had unsaved edits for the same timer (BLE reconnect /
+  // app resume). Held until the user picks Keep or Discard in the banner.
+  var pendingReloadJson = null;
+  var currentLoadedPresetIndex = null;
+
+  // Called by the app with the merged {settings, presets} JSON — on connect, and again after a
+  // reconnect or app resume (the page itself is not reloaded then).
+  function initializeWithFullJson(jsonString) {
+    var parsedJson;
+    try {
+      parsedJson = JSON.parse(jsonString);
+    } catch (e) {
+      reportFormError('The timer configuration could not be read (' + e.message + '). Please reconnect.');
+      return;
+    }
+    if (!parsedJson || !parsedJson.settings || !parsedJson.presets) {
+      reportFormError('Invalid timer configuration received (settings or presets missing). Please reconnect.');
+      return;
+    }
+
+    if (formDirty && fullDeviceJson && fullDeviceJson.settings &&
+        String(fullDeviceJson.settings['device-serial'] || '') === String(parsedJson.settings['device-serial'] || '')) {
+      pendingReloadJson = parsedJson;
+      document.getElementById('reloadBanner').classList.add('show');
+      postToApp({ FORM_LOADED: { presets: fullDeviceJson.presets.length, draftKept: true } });
+      return;
+    }
+    applyFullJson(parsedJson);
+  }
+
+  function keepDraft() {
+    pendingReloadJson = null;
+    document.getElementById('reloadBanner').classList.remove('show');
+  }
+
+  function discardDraftAndReload() {
+    var json = pendingReloadJson;
+    pendingReloadJson = null;
+    document.getElementById('reloadBanner').classList.remove('show');
+    if (json) applyFullJson(json);
+  }
+
+  function applyFullJson(parsedJson) {
+    try {
+      fullDeviceJson = parsedJson;
+      pendingReloadJson = null;
+      currentLoadedPresetIndex = null;
+      isInitialLoad = true;
+      document.getElementById('reloadBanner').classList.remove('show');
+
+      // Show the connected device's firmware version in the footer next to the form version.
+      updateVersionFooter();
+
+      // Silinen preset tespiti için orijinal preset-index listesini sakla
+      fullDeviceJson._originalPresetIndices = fullDeviceJson.presets.map(function(p) {
+        return p['preset-index'];
+      });
+
+      // Preset selector'ı doldur
+      var selector = document.getElementById('preset-selector');
+      selector.innerHTML = '';
+
+      if (fullDeviceJson.presets.length === 0) {
+        reportFormError('The timer sent no presets. Please reconnect.');
+        return;
+      }
+
+      fullDeviceJson.presets.forEach(function(preset) {
+        var option = document.createElement('option');
+        option.value = preset['preset-index'];
+        option.text = preset['preset-name'] || ('Preset ' + preset['preset-index']);
+        selector.appendChild(option);
+      });
+
+      var selectedIndex = (fullDeviceJson.settings && fullDeviceJson.settings['selected-preset-index']) || 1;
+      selector.value = selectedIndex;
+      if (selector.selectedIndex < 0) selector.selectedIndex = 0;
+
+      if (!onPresetChanged()) {
+        reportFormError('The selected preset could not be shown. Please reconnect.');
+        return;
+      }
+      updateDeleteButton();
+      setDirty(false);
+      setSaveStatus('', '');
+      savedMappingSnapshot = readServoMapping();
+      refreshServoTestAvailability();
+      renderSteerLive();
+
+      postToApp({ FORM_LOADED: { presets: fullDeviceJson.presets.length } });
+    } catch (e) {
+      reportFormError('Error while loading the timer configuration: ' + e.message);
+    }
+  }
+
+  // Global değişken - ilk yüklemede modal gösterme
+  var isInitialLoad = true;
+
+  // Preset değiştiğinde çağrılır
+  function onPresetChanged() {
+    var selector = document.getElementById('preset-selector');
+    var selectedPresetIndex = parseInt(selector.value);
+
+
+    if (!fullDeviceJson || !fullDeviceJson.presets) {
+      console.error('❌ Full JSON not loaded yet');
+      return false;
+    }
+
+    // Keep the edits of the preset we are leaving (and of the shared settings) in the draft, so
+    // switching presets back and forth never loses anything that was typed.
+    if (currentLoadedPresetIndex !== null && currentLoadedPresetIndex !== selectedPresetIndex) {
+      captureFormIntoDraft(currentLoadedPresetIndex);
+    }
+
+    var loaded = false;
+    // Seçilen preset'i bul
+    var selectedPreset = fullDeviceJson.presets.find(function(preset) {
+      return preset['preset-index'] === selectedPresetIndex;
+    });
+
+    if (selectedPreset) {
+      // Preset fields first, then settings override — settings always win over preset
+      var presetWithModel = Object.assign({}, selectedPreset, fullDeviceJson.settings || {});
+
+
+      // Mevcut loadPresetDataFromJSON fonksiyonunu kullan
+      var jsonString = JSON.stringify(presetWithModel);
+      loaded = loadPresetDataFromJSON(jsonString);
+      if (loaded) currentLoadedPresetIndex = selectedPresetIndex;
+
+      // Statik model name gösterimini güncelle
+      var displayElem = document.getElementById('model-name-display');
+      if (displayElem) {
+        displayElem.textContent = (fullDeviceJson.settings && fullDeviceJson.settings['model-name']) || fullDeviceJson['model-name'] || '—';
+      }
+
+      // İlk yüklemeden sonra preset değişikliklerinde info modal göster
+      if (!isInitialLoad) {
+        showPresetChangedModal(selectedPreset['preset-name']);
+      }
+    } else {
+      console.error('❌ Preset not found with index:', selectedPresetIndex);
+    }
+
+    // Delete butonunu güncelle (default preset korumalı)
+    updateDeleteButton();
+
+    // İlk yükleme flag'ini kaldır
+    if (isInitialLoad) {
+      isInitialLoad = false;
+    }
+    return loaded;
+  }
+
+  // Preset changed modal göster
+  function showPresetChangedModal(presetName) {
+    document.getElementById('changedPresetName').textContent = '"' + presetName + '"';
+    document.getElementById('presetChangedModal').classList.add('show');
+  }
+
+  // Preset changed modal kapat
+  function closePresetChangedModal() {
+    document.getElementById('presetChangedModal').classList.remove('show');
+  }
+
+  // Delete ve Add butonlarını güncelle
+  function updateDeleteButton() {
+    var selector = document.getElementById('preset-selector');
+    var deleteBtn = document.querySelector('.delete-btn');
+    var addBtn = document.querySelector('.add-btn');
+    var selectedIndex = parseInt(selector.value);
+
+    // Index 1 (default) veya tek preset varsa delete disable
+    if (selectedIndex === 1 || fullDeviceJson.presets.length <= 1) {
+      deleteBtn.disabled = true;
+    } else {
+      deleteBtn.disabled = false;
+    }
+
+    // MAX_PRESET_COUNT'a ulaşıldıysa add disable
+    if (fullDeviceJson.presets.length >= MAX_PRESET_COUNT) {
+      addBtn.disabled = true;
+      addBtn.title = 'Maximum ' + MAX_PRESET_COUNT + ' presets reached';
+    } else {
+      addBtn.disabled = false;
+      addBtn.title = 'Add New Preset';
+    }
+  }
+
+  // Add preset modal göster
+  function addNewPreset() {
+    if (!fullDeviceJson) {
+      showMessage('⏳', 'Not ready', 'The timer data has not loaded yet. Wait a moment, or reconnect to the timer.');
+      return;
+    }
+
+    // Limit kontrolü
+    if (fullDeviceJson.presets.length >= MAX_PRESET_COUNT) {
+      showMessage('ℹ️', 'Preset Limit Reached', 'Maximum ' + MAX_PRESET_COUNT + ' presets allowed. Delete an existing preset to add a new one.');
+      return;
+    }
+
+    // Input'u temizle ve modal'ı göster
+    var input = document.getElementById('addPresetInput');
+    input.value = '';
+    validateAddPresetInput(); // Butonu disable et
+    document.getElementById('addModal').classList.add('show');
+
+    // Input'a focus ver (küçük gecikme ile)
+    setTimeout(function() {
+      input.focus();
+    }, 300);
+  }
+
+  // Add preset input validasyonu
+  function validateAddPresetInput() {
+    var input = document.getElementById('addPresetInput');
+    var confirmBtn = document.getElementById('addPresetConfirmBtn');
+    var presetName = input.value.trim();
+
+    // Boş değilse butonu aktif et
+    if (presetName.length > 0) {
+      confirmBtn.disabled = false;
+    } else {
+      confirmBtn.disabled = true;
+    }
+  }
+
+  // Add preset modal kapat
+  function closeAddModal() {
+    document.getElementById('addModal').classList.remove('show');
+  }
+
+  // Add preset onayla
+  function confirmAddPreset() {
+    var input = document.getElementById('addPresetInput');
+    var presetName = input.value.trim();
+
+    if (presetName.length === 0) {
+      return;
+    }
+
+    // İsmi 20 karaktere kısıtla
+    presetName = presetName.substring(0, 20);
+
+
+    // Yeni preset index'i bul (en yüksek index + 1)
+    var maxIndex = Math.max(...fullDeviceJson.presets.map(p => p['preset-index']));
+    var newIndex = maxIndex + 1;
+
+    // Mevcut seçili preset'in verilerini kopyala
+    var selector = document.getElementById('preset-selector');
+    var currentIndex = parseInt(selector.value);
+    var currentPreset = captureFormIntoDraft(currentIndex) ||
+                        fullDeviceJson.presets.find(p => p['preset-index'] === currentIndex);
+
+    // Yeni preset objesi oluştur (mevcut preset'in kopyası)
+    var newPreset = JSON.parse(JSON.stringify(currentPreset)); // Deep copy
+    newPreset['preset-name'] = presetName;
+    newPreset['preset-index'] = newIndex;
+
+    // fullDeviceJson'a ekle
+    fullDeviceJson.presets.push(newPreset);
+
+    // Selector'ı güncelle
+    var option = document.createElement('option');
+    option.value = newIndex;
+    option.text = presetName;
+    selector.appendChild(option);
+
+    // Yeni preset'i seç
+    selector.value = newIndex;
+    onPresetChanged();
+
+
+    // Delete butonunu güncelle
+    updateDeleteButton();
+    setDirty(true);
+
+    // Modal'ı kapat
+    closeAddModal();
+  }
+
+  // Global değişken - modal onay için
+  var pendingDeleteIndex = null;
+
+  // Modal confirmation dialog göster
+  function showConfirmModal(presetName, presetIndex) {
+    document.getElementById('modalPresetName').textContent = '"' + presetName + '"';
+    pendingDeleteIndex = presetIndex;
+    document.getElementById('confirmModal').classList.add('show');
+  }
+
+  // Modal'ı kapat ve sonucu işle
+  function closeConfirmModal(confirmed) {
+    document.getElementById('confirmModal').classList.remove('show');
+
+    if (confirmed && pendingDeleteIndex !== null) {
+      performDelete(pendingDeleteIndex);
+
+      // Silme işleminden sonra info modal göster
+      setTimeout(function() {
+        showInfoModal();
+      }, 300); // Confirm modal kapanma animasyonu için bekle
+    }
+
+    pendingDeleteIndex = null;
+  }
+
+  // Info modal göster
+  function showInfoModal() {
+    document.getElementById('infoModal').classList.add('show');
+  }
+
+  // Info modal kapat
+  function closeInfoModal() {
+    document.getElementById('infoModal').classList.remove('show');
+  }
+
+  // Time Sequence Modal fonksiyonları
+  function showTimeSequenceModal(previousValue, enteredValue, revertedValue, refLabel) {
+    // Modal içeriğini güncelle
+    document.getElementById('timeRefLabel').textContent = refLabel || 'Previous:';
+    document.getElementById('timePreviousValue').textContent = previousValue + ' s';
+    document.getElementById('timeEnteredValue').textContent = enteredValue + ' s';
+    document.getElementById('timeRevertedValue').textContent = revertedValue + ' s';
+
+    // Modal'ı göster
+    document.getElementById('timeSequenceModal').classList.add('show');
+  }
+
+  function closeTimeSequenceModal() {
+    document.getElementById('timeSequenceModal').classList.remove('show');
+  }
+
+  // Pin Conflict Modal fonksiyonları
+  function showPinConflictModal(pinNumber, existingComponent, attemptedComponent, revertedValue) {
+    // Modal içeriğini güncelle
+    document.getElementById('conflictPinNumber').textContent = `S${pinNumber}`;
+    document.getElementById('conflictExistingComponent').textContent = existingComponent;
+    document.getElementById('conflictAttemptedComponent').textContent = attemptedComponent;
+
+    const revertedLabel = revertedValue === '0' ? 'Not Used' : `S${revertedValue}`;
+    document.getElementById('conflictRevertedValue').textContent = revertedLabel;
+
+    // Modal'ı göster
+    document.getElementById('pinConflictModal').classList.add('show');
+  }
+
+  function closePinConflictModal() {
+    document.getElementById('pinConflictModal').classList.remove('show');
+  }
+
+  // Gerçek silme işlemi
+  function performDelete(selectedIndex) {
+    var selector = document.getElementById('preset-selector');
+
+    if (currentLoadedPresetIndex !== null) captureFormIntoDraft(currentLoadedPresetIndex);  // keep settings edits
+    currentLoadedPresetIndex = null;   // the deleted preset must not be captured on the switch below
+    setDirty(true);
+
+
+    // fullDeviceJson'dan sil
+    fullDeviceJson.presets = fullDeviceJson.presets.filter(p => p['preset-index'] !== selectedIndex);
+
+    // Selector'dan sil
+    selector.remove(selector.selectedIndex);
+
+    // İlk preset'i seç
+    if (fullDeviceJson.presets.length > 0) {
+      selector.value = fullDeviceJson.presets[0]['preset-index'];
+      onPresetChanged();
+    }
+
+
+    // Delete butonunu güncelle
+    updateDeleteButton();
+  }
+
+  // Mevcut preset'i sil (HTML içinde, SAVE'e kadar lokal)
+  function deleteCurrentPreset() {
+    var selector = document.getElementById('preset-selector');
+    var selectedIndex = parseInt(selector.value);
+
+    if (!fullDeviceJson) {
+      showMessage('⏳', 'Not ready', 'The timer data has not loaded yet. Wait a moment, or reconnect to the timer.');
+      return;
+    }
+
+    // Index 1 (default) korumalı
+    if (selectedIndex === 1) {
+      showMessage('⚠️', 'Cannot delete', 'The Default preset cannot be deleted.');
+      return;
+    }
+
+    // Tek preset kaldıysa silme
+    if (fullDeviceJson.presets.length <= 1) {
+      showMessage('⚠️', 'Cannot delete', 'The last remaining preset cannot be deleted.');
+      return;
+    }
+
+    // Preset ismini bul ve modal göster
+    var presetName = fullDeviceJson.presets.find(p => p['preset-index'] === selectedIndex)['preset-name'];
+    showConfirmModal(presetName, selectedIndex);
+  }
+
+  // F1E phase rows, in flight order (keys of the preset's "timers" object, see JSON.h).
+  // Times: BU and FG are lengths, CIx start and DT are seconds from launch, PK is after DT, ST has none.
+  var F1E_TIMER_KEYS = ['on', 'lc', 'bu', 'fg', 'st', 'ci1', 'ci2', 'ci3', 'dt', 'pk'];
+
+  function num2(v) { return parseFloat((Number(v) || 0).toFixed(2)); }
+
+  // Copy the visible form into the local draft (fullDeviceJson): the given preset's fields and the
+  // shared settings. Called before switching preset, adding/deleting one and saving, so edits are
+  // never lost on the way. Returns the preset object, or null if it does not exist (any more).
+  function captureFormIntoDraft(presetIndex) {
+    if (!fullDeviceJson || !fullDeviceJson.presets) return null;
+    var currentPreset = fullDeviceJson.presets.find(p => p['preset-index'] === presetIndex);
+    if (!currentPreset) return null;
+
+    // Per-preset fields
+    currentPreset['strobe-value'] = parseInt(document.getElementById('strobe-value').value);
+    // Explicit strobe-disable flag (firmware skips all in-flight beacon strobe events when true).
+    currentPreset['strobe-disable'] = document.getElementById('strobe-disable').checked;
+    // Steering (F1E): heading hold on/off and the PID gains
+    currentPreset['steering']       = document.getElementById('steering').checked;
+    currentPreset['steer-kp']       = num2(document.getElementById('steer-kp').value);
+    currentPreset['steer-ki']       = num2(document.getElementById('steer-ki').value);
+    currentPreset['steer-kd']       = num2(document.getElementById('steer-kd').value);
+    currentPreset['steer-deadband'] = num2(document.getElementById('steer-deadband').value);
+
+    // Write all settings fields into fullDeviceJson.settings — not into root
+    if (!fullDeviceJson.settings) fullDeviceJson.settings = {};
+    var s = fullDeviceJson.settings;
+    if (!s['model-class']) s['model-class'] = 'F1E';
+    s['ru-servo-pin']        = parseInt(document.getElementById('ru-servo-pin').value);
+    s['tl-servo-pin']        = parseInt(document.getElementById('tl-servo-pin').value);
+    s['ww-servo-pin']        = parseInt(document.getElementById('ww-servo-pin').value);
+    s['ww2-servo-pin']       = parseInt(document.getElementById('ww2-servo-pin').value);
+    delete s['rdt-rx-pin'];  // v2.00: external RDT Rx removed (RDT comes from the built-in 433 MHz receiver)
+    delete s['beacon-channel'];  // hardware setting — set in the app's Device Settings, not here
+    delete s['max-distance-value'];  // F1E: no distance auto-DT (it would use the GPS position, F1E.1)
+    s['start-pin']           = parseInt(document.getElementById('start-pin').value) || 0;
+    s['steer-reverse']       = document.getElementById('steer-reverse').checked;
+    s['steer-max-us']        = parseInt(document.getElementById('steer-max-us').value) || 300;
+    s['max-sink-value']      = parseFloat(document.getElementById('max-sink-value').value);
+    s['max-altitude-value']  = parseFloat(document.getElementById('max-altitude-value').value);
+    s['flip-loop-detection'] = document.getElementById('flip-loop-detection').checked ? 1 : 0;
+    var deskElem = document.getElementById('desk-mode');
+    s['desk-mode']           = (deskElem && !deskElem.checked) ? 0 : 1;
+    // 'time-mode' and 'range-mode' are passed through unchanged (no Interval/Absolute view in F1E).
+
+    // Timers - nested structure
+    if (!currentPreset.timers) {
+      currentPreset.timers = {};
+    }
+
+    function updateTimer(key) {
+      if (!currentPreset.timers[key]) {
+        currentPreset.timers[key] = {};
+      }
+      var timer = currentPreset.timers[key];
+
+      // Start (circle windows) and time fields, if the row has them
+      var startElem = document.getElementById(key + '-start');
+      if (startElem) timer.start = num2(startElem.value);
+      var timeElem = document.getElementById(key + '-time');
+      if (timeElem) timer.time = num2(timeElem.value);
+
+      // Servo positions — always µs directly
+      timer.ru  = parseInt(document.getElementById(key + '-ru').value)  || 1500;
+      timer.tl  = parseInt(document.getElementById(key + '-tl').value)  || 1500;
+      timer.ww  = parseInt(document.getElementById(key + '-ww').value)  || 1500;
+      timer.ww2 = parseInt(document.getElementById(key + '-ww2').value) || 1500;
+    }
+
+    F1E_TIMER_KEYS.forEach(updateTimer);
+
+    // model-name settings bloğuna ait
+    var modelNameElem = document.getElementById('model-name');
+    if (modelNameElem && modelNameElem.value) {
+      fullDeviceJson.settings['model-name'] = modelNameElem.value;
+    }
+
+    return currentPreset;
+  }
+
+  // SAVE: capture the form, then hand {settings, presets, selected-preset-index, deleted-presets} to
+  // the app. Nothing on screen is converted or changed here — onSaveComplete() reports the outcome.
+  function submitForm(event) {
+    event.preventDefault(); // Formun normal submit işlemini durdur
+
+    var saveButton = document.querySelector('input[type="submit"]');
+    try {
+      if (!fullDeviceJson) {
+        showMessage('⏳', 'Not ready', 'The timer data has not loaded yet. Wait a moment, or reconnect to the timer.');
+        return false;
+      }
+
+      var selector = document.getElementById('preset-selector');
+      var selectedIndex = parseInt(selector.value);
+      if (!captureFormIntoDraft(selectedIndex)) {
+        showMessage('⚠️', 'Preset not found', 'The selected preset is missing from the loaded data. Reconnect to the timer and try again.');
+        return false;
+      }
+
+      // Circle windows of every preset must not overlap (the firmware runs one window at a time).
+      var circleProblem = findInvalidCirclePreset();
+      if (circleProblem) {
+        showMessage('⚠️', 'Circle windows overlap', circleProblem);
+        return false;
+      }
+
+      // Silinen preset tespiti: orijinal liste ile mevcut liste karşılaştır
+      var currentIndices = fullDeviceJson.presets.map(function(p) { return p['preset-index']; });
+      var originalIndices = fullDeviceJson._originalPresetIndices || currentIndices;
+      var deletedPresets = originalIndices
+        .filter(function(idx) { return !currentIndices.includes(idx); })
+        .map(function(idx) { return 'preset' + idx + '.json'; });
+
+      // {settings, presets, selected-preset-index, deleted-presets} gönder — app içeriklere bakmaz
+      var payload = {
+        settings: fullDeviceJson.settings,
+        presets: fullDeviceJson.presets,
+        'selected-preset-index': selectedIndex,
+        'deleted-presets': deletedPresets
+      };
+
+      setSaveStatus('', '');
+      saveBusy = true;
+      saveButton.disabled = true;
+      saveButton.value = 'SAVING...';
+      document.getElementById('savingOverlay').classList.add('active');
+
+      if (!postToApp(payload)) {
+        onSaveComplete(false, 'Not connected to the app — the form is not running inside FlexiTimer.');
+      }
+      return false; // Formun normal submit işlemini engelle
+
+    } catch (error) {
+      console.error('❌ Error in submitForm:', error);
+      onSaveComplete(false, 'Could not prepare the save: ' + error.message);
+      return false;
+    }
+  }
+
+    // At most STROBE_MAX_ON of the 8 steps may be lit: the strobe is a pulse beacon, not a lamp
+    // (an all-on pattern would also hold the LED + its 10 Ω resistor on continuously).
+    var STROBE_MAX_ON = 5;
+    document.querySelectorAll('input[name="strobe-bit"]').forEach(checkbox => {
+        checkbox.addEventListener('change', function() {
+            var onCount = document.querySelectorAll('input[name="strobe-bit"]:checked').length;
+            if (this.checked && onCount > STROBE_MAX_ON) {
+                this.checked = false;
+                showMessage('⚠️', 'Strobe pattern', 'At most ' + STROBE_MAX_ON + ' of the 8 steps can be on. Switch one off first.');
+                return;
+            }
+            let value = 0;
+            document.querySelectorAll('input[name="strobe-bit"]').forEach(cb => {
+                if (cb.checked) {
+                    value += parseInt(cb.value);
+                }
+            });
+            document.getElementById('strobe-value').value = value;
+            updateStrobeAnimation(); // LED animasyonunu güncelle
+        });
+    });
+
+    // Remembers the last non-zero pattern so unchecking "Disable strobe" can restore it
+    // instead of coming back as a blank pattern. Seeded to the default 81 (01010001).
+    var lastStrobePattern = 81;
+
+    // "Disable strobe" toggle. Disabled = pattern 0 (nothing lights). Checked: remember the
+    // current pattern, zero it out, grey out the bit checkboxes. Unchecked: restore the pattern.
+    function onStrobeDisableChange() {
+        var disabled = document.getElementById('strobe-disable').checked;
+        var bits = document.querySelectorAll('input[name="strobe-bit"]');
+        var container = document.querySelector('.strobe-container');
+
+        if (disabled) {
+            var cur = parseInt(document.getElementById('strobe-value').value) || 0;
+            if (cur !== 0) lastStrobePattern = cur;   // keep only real patterns
+            bits.forEach(function(cb) { cb.checked = false; cb.disabled = true; });
+            document.getElementById('strobe-value').value = 0;
+        } else {
+            bits.forEach(function(cb) {
+                cb.disabled = false;
+                cb.checked = (lastStrobePattern & parseInt(cb.value)) !== 0;  // value = bit weight
+            });
+            document.getElementById('strobe-value').value = lastStrobePattern;
+        }
+        if (container) container.classList.toggle('strobe-off', disabled);
+        updateStrobeAnimation();
+    }
+
+    // Sync the disable toggle + pattern enabled-state on load.
+    // Disabled if the explicit flag is true OR (legacy presets) strobe-value is 0.
+    // When enabled, remember the pattern; when disabled, pattern shows greyed + off.
+    function syncStrobeDisableUI(explicitDisable) {
+        var val = parseInt(document.getElementById('strobe-value').value) || 0;
+        var disabled = (explicitDisable === true) || (val === 0);
+        var disableBox = document.getElementById('strobe-disable');
+        var bits = document.querySelectorAll('input[name="strobe-bit"]');
+        var container = document.querySelector('.strobe-container');
+        if (!disabled && val !== 0) lastStrobePattern = val;   // keep only real patterns
+        if (disableBox) disableBox.checked = disabled;
+        bits.forEach(function(cb) { cb.disabled = disabled; });
+        if (container) container.classList.toggle('strobe-off', disabled);
+    }
+
+    // Strobe LED animasyonu için değişkenler
+    let strobeInterval;
+    let strobeStep = 0;
+    const STROBE_PERIOD = 125; // 1 saniye / 8 adım = 125ms
+
+    function updateStrobeAnimation() {
+        if (strobeInterval) {
+            clearInterval(strobeInterval);
+        }
+
+        const strobeValue = parseInt(document.getElementById('strobe-value').value);
+        const led = document.getElementById('strobeLed');
+        let isBreak = false;
+        let breakCounter = 0;
+
+        strobeInterval = setInterval(() => {
+            if (isBreak) {
+                led.classList.remove('active'); // Kapalı
+                breakCounter++;
+                if (breakCounter >= 8) { // 1 saniye bekleme (8 * 125ms)
+                    isBreak = false;
+                    breakCounter = 0;
+                }
+            } else {
+                const bitMask = 1 << (7 - strobeStep);
+                if (strobeValue & bitMask) {
+                    led.classList.add('active'); // Açık - glow efekti
+                } else {
+                    led.classList.remove('active'); // Kapalı
+                }
+                strobeStep = (strobeStep + 1) % 8;
+                if (strobeStep === 0) {
+                    isBreak = true;
+                }
+            }
+        }, STROBE_PERIOD);
+    }
+
+    // Sayfa yüklendiğinde animasyonu başlat
+    document.addEventListener('DOMContentLoaded', function() {
+        updateStrobeAnimation();
+    });
+
+    // Sayfa kapanmadan önce interval'i temizle (memory leak önleme)
+    window.addEventListener('beforeunload', function() {
+        if (strobeInterval) {
+            clearInterval(strobeInterval);
+        }
+    });
+
+    // WebView kapandığında veya sayfa gizlendiğinde temizle
+    document.addEventListener('visibilitychange', function() {
+        if (document.hidden && strobeInterval) {
+            clearInterval(strobeInterval);
+        } else if (!document.hidden) {
+            // Sayfa tekrar görünür olduğunda yeniden başlat
+            updateStrobeAnimation();
+        }
+    });
+
+    // ========== TIMER PHASE LIVE HIGHLIGHT ==========
+    // Called by Flutter app via runJavaScript when a TIMER_PHASE: BLE packet arrives (the app polls
+    // GET_TIMER_PHASE while the form is open). F1E phase numbers (Timer_F1E.ino):
+    // 0=OFF, 1=ARMED, 2=READY (button held, tone), 3=BU, 4=FG, 5=ST, 6=CI1, 7=CI2, 8=CI3,
+    // 9=DT, 10=PARK. ARMED and READY both light the LC row.
+    const PHASE_KEY = ['', 'lc', 'lc', 'bu', 'fg', 'st', 'ci1', 'ci2', 'ci3', 'dt', 'pk'];
+
+    function onTimerPhaseUpdate(phase) {
+        phase = parseInt(phase) || 0;
+        document.querySelectorAll('.timer-cell.function-name').forEach(function(el) {
+            el.classList.remove('phase-active');
+        });
+        var key = PHASE_KEY[phase];
+        if (key) {
+            var el = document.querySelector('[data-phase="' + key + '"]');
+            if (el) el.classList.add('phase-active');
+        }
+    }
+
+    // ========== NUMBER INPUT MODAL FUNCTIONS ==========
+    let currentEditingInput = null;
+    let currentInputString = '';
+    let previousValue = '0.00';
+    let isServoInput = false;
+    let currentInputType = '';
+
+    // Servo değerleri için önceki değerleri sakla
+    const previousServoValues = {};
+
+    // Time input'larına tıklandığında özel modal aç
+    document.querySelectorAll('.timer-grid input[id$="-time"], .timer-grid input[id$="-start"]').forEach(input => {
+        // Mobil klavyeyi engelle - read-only yap
+        input.setAttribute('readonly', 'readonly');
+        input.style.cursor = 'pointer';
+
+        // Click event - modal aç
+        input.addEventListener('click', function(e) {
+            e.preventDefault();
+            openNumberInputModal(this, 'time');
+        });
+
+        // Başlangıç değerini kaydet
+        previousTimeValues[input.id] = input.value;
+    });
+
+    // Servo input'larına tıklandığında özel modal aç (RU, TL, WW, WW2)
+    document.querySelectorAll('.timer-grid input[id$="-ru"], .timer-grid input[id$="-tl"], .timer-grid input[id$="-ww"], .timer-grid input[id$="-ww2"]').forEach(input => {
+        // Mobil klavyeyi engelle - read-only yap
+        input.setAttribute('readonly', 'readonly');
+        input.style.cursor = 'pointer';
+
+        // Click event - modal aç
+        input.addEventListener('click', function(e) {
+            e.preventDefault();
+            openNumberInputModal(this, 'servo');
+        });
+
+        // Başlangıç değerini kaydet (eğer yoksa)
+        if (!previousServoValues[input.id]) {
+            previousServoValues[input.id] = input.value;
+        }
+    });
+
+    // Number input modal aç
+    function openNumberInputModal(inputElement, inputType) {
+        currentEditingInput = inputElement;
+        previousValue = inputElement.value;
+        // Start empty (#7): first keypress types from scratch, no need to delete the old
+        // value. The old value is shown as "previous value" and restored on Cancel/Escape.
+        currentInputString = '';
+        currentInputType = inputType;
+        isServoInput = (inputType === 'servo');
+
+        // Modal başlığını ayarla
+        var unitTitles = {
+            'autodt-sink':     ['Max Sink Rate', 'm/s'],
+            'autodt-altitude': ['Max Altitude', 'm'],
+            'steer-kp':        ['Steering Kp', 'µs/°'],
+            'steer-ki':        ['Steering Ki', 'µs/(°·s)'],
+            'steer-kd':        ['Steering Kd', 'µs/(°/s)'],
+            'steer-deadband':  ['Steering Deadband', '°'],
+            'steer-max-us':    ['Steering Max Throw (±)', 'µs']
+        };
+        if (inputType === 'time') {
+            const isStart = /-start$/.test(inputElement.id);
+            const rowKey = inputElement.id.replace(/-(time|start)$/, '');
+            const phaseKey = rowKey.toUpperCase();
+            var title = phaseKey + ' Time';
+            if (isStart) title = phaseKey + ' Start (from launch)';
+            else if (/^ci\d$/.test(rowKey)) title = phaseKey + ' Length (0 = off)';
+            else if (rowKey === 'dt') title = 'DT Time (from launch)';
+            else if (rowKey === 'pk') title = 'PK Time (after DT)';
+            document.getElementById('numberInputTitle').textContent = title;
+            document.getElementById('numberDisplayUnit').textContent = 's';
+            document.getElementById('previousValueDisplay').textContent = previousValue + 's';
+        } else if (unitTitles[inputType]) {
+            var ut = unitTitles[inputType];
+            document.getElementById('numberInputTitle').textContent = ut[0];
+            document.getElementById('numberDisplayUnit').textContent = ut[1];
+            document.getElementById('previousValueDisplay').textContent = previousValue + ' ' + ut[1];
+        } else {
+            // Servo input — always µs
+            const parts = inputElement.id.split('-');
+            const phaseKey = parts[0].toUpperCase();
+            const servoKey = parts[1].toUpperCase();
+            document.getElementById('numberInputTitle').textContent = `${phaseKey} ${servoKey}`;
+            document.getElementById('numberDisplayUnit').textContent = 'µs';
+            document.getElementById('previousValueDisplay').textContent = previousValue + ' µs';
+        }
+
+        // Mevcut değeri göster (başlangıçta boş)
+        updateNumberDisplay();
+
+        // Error mesajını gizle
+        hideNumberError();
+
+        // Test butonu: sadece servo input'larda göster
+        var testBtn = document.getElementById('numberTestBtn');
+        var actionBtns = document.getElementById('numberModalActionButtons');
+        if (isServoInput) {
+            testBtn.style.display = 'block';
+            testBtn.classList.remove('test-success', 'test-error');
+            actionBtns.style.gridTemplateColumns = '1fr 1fr 1fr';
+            if (refreshServoTestAvailability()) showNumberStatus('neutral', SAVE_FIRST_NOTE);
+        } else {
+            testBtn.style.display = 'none';
+            actionBtns.style.gridTemplateColumns = '1fr 1fr';
+        }
+
+        // Modal'ı göster
+        document.getElementById('numberInputModal').classList.add('show');
+    }
+
+    // Number input modal kapat
+    function closeNumberInputModal() {
+        document.getElementById('numberInputModal').classList.remove('show');
+        currentEditingInput = null;
+        currentInputString = '';
+        hideNumberError();
+    }
+
+    // Servo adı ve pin numarasını currentEditingInput'tan çıkar
+    // Input ID formatı: 'bu-ru', 'st-ww', 'ci2-ww2', 'dt-tl' vs.
+    // Döndürür: { servoName: 'ru'|'tl'|'ww'|'ww2', pin: 1-9 } veya null
+    function getServoNameAndPin() {
+        if (!currentEditingInput || !isServoInput) return null;
+        var match = currentEditingInput.id.match(/-(ru|tl|ww2|ww)$/); // ww2 önce!
+        if (!match) return null;
+        var servoName = match[1];
+        if (!fullDeviceJson || !fullDeviceJson.settings) return null;
+        var pin = parseInt(fullDeviceJson.settings[servoName + '-servo-pin']);
+        if (isNaN(pin)) return null;
+        return { servoName: servoName, pin: pin };
+    }
+
+    // ===== Servo Test (SET_SERVO_POS) =====
+    // The app answers every test with onServoTestResult(servo, ok, message). The timer is armed from
+    // power-on, so firmware v2.01 puts the servo back where it was 5 s after the last Test press.
+    var SERVO_TEST_ANSWER_MS = 3000;
+    var SERVO_TEST_OK_TEXT = 'Moved — returns in 5 s';
+    var SAVE_FIRST_NOTE = 'Save first — the timer tests the saved pin mapping';
+    var pendingServoTests = {};   // servo name → { onResult, timer }
+
+    // onResult(state, text): state null = sent / waiting, true = moved, false = failed.
+    function sendServoTest(servo, us, onResult) {
+        var prev = pendingServoTests[servo];
+        if (prev) { clearTimeout(prev.timer); delete pendingServoTests[servo]; }
+        if (!postToApp({ SET_SERVO_POS: { servo: servo, value: us } })) {
+            onResult(false, 'Not connected to the app');
+            return;
+        }
+        onResult(null, 'Sending…');
+        pendingServoTests[servo] = {
+            onResult: onResult,
+            timer: setTimeout(function() {
+                delete pendingServoTests[servo];
+                onResult(false, 'No answer from the timer');
+            }, SERVO_TEST_ANSWER_MS)
+        };
+    }
+
+    // Called by the app with the timer's answer (SERVO_POS_OK / SERVO_POS_ERROR / ERROR:TOO_FAR …).
+    function onServoTestResult(servo, ok, message) {
+        var p = pendingServoTests[servo];
+        if (!p) return;
+        clearTimeout(p.timer);
+        delete pendingServoTests[servo];
+        p.onResult(!!ok, ok ? SERVO_TEST_OK_TEXT : (message || 'Refused by the timer'));
+    }
+
+    // Pin mapping the timer is running with (as loaded / last saved). The Test buttons address the
+    // timer's SAVED mapping, so a test with unsaved pin changes would move a different servo than
+    // the form shows.
+    var savedMappingSnapshot = null;
+    var SERVO_MAPPING_IDS = ['ru-servo-pin', 'tl-servo-pin', 'ww-servo-pin', 'ww2-servo-pin'];
+    function readServoMapping() {
+        var m = {};
+        SERVO_MAPPING_IDS.forEach(function(id) {
+            var el = document.getElementById(id);
+            m[id] = el ? String(el.value) : null;
+        });
+        return m;
+    }
+    function servoMappingChanged() {
+        if (!savedMappingSnapshot) return false;
+        var now = readServoMapping();
+        return SERVO_MAPPING_IDS.some(function(id) { return now[id] !== savedMappingSnapshot[id]; });
+    }
+    function refreshServoTestAvailability() {
+        var changed = servoMappingChanged();
+        var modalBtn = document.getElementById('numberTestBtn');
+        if (modalBtn) modalBtn.disabled = changed;
+        return changed;
+    }
+
+    function showNumberStatus(kind, text) {
+        var el = document.getElementById('numberErrorMessage');
+        el.classList.remove('ok', 'neutral');
+        if (kind) el.classList.add(kind);
+        el.textContent = text;
+        el.style.display = 'block';
+    }
+
+    // Modal içindeki mevcut değeri cihaz servosuna anlık uygula
+    function testServoFromModal() {
+        var info = getServoNameAndPin();
+        var testBtn = document.getElementById('numberTestBtn');
+
+        if (refreshServoTestAvailability()) {
+            showNumberStatus('neutral', SAVE_FIRST_NOTE);
+            return;
+        }
+
+        // Pin "Not Used" veya bulunamadı
+        if (!info || info.pin === 0) {
+            showNumberError('⚠️ Servo pin is "Not Used" — cannot test');
+            testBtn.classList.add('test-error');
+            setTimeout(function() { testBtn.classList.remove('test-error'); }, 800);
+            return;
+        }
+
+        // Keypad'de yazılan string'i al (yoksa input'un mevcut değeri)
+        var rawValue = (currentInputString !== '' && currentInputString !== '_')
+            ? currentInputString : (currentEditingInput ? currentEditingInput.value : '');
+        var numValue = parseInt(rawValue);
+
+        if (isNaN(numValue)) {
+            showNumberError('⚠️ Enter a value first');
+            return;
+        }
+
+        // Value is always µs directly
+        if (numValue < 500 || numValue > 2500) {
+            showNumberError('⚠️ Out of range! Valid: 500–2500 µs');
+            testBtn.classList.add('test-error');
+            setTimeout(function() { testBtn.classList.remove('test-error'); }, 800);
+            return;
+        }
+        var pwmUs = Math.round(numValue);
+
+        sendServoTest(info.servoName, pwmUs, function(state, text) {
+            testBtn.classList.remove('test-success', 'test-error');
+            if (state === null) {
+                showNumberStatus('neutral', '⏳ ' + text);
+                return;
+            }
+            testBtn.classList.add(state ? 'test-success' : 'test-error');
+            if (state) showNumberStatus('ok', '✓ ' + text);
+            else showNumberStatus('', '⚠️ ' + text);
+            setTimeout(function() { testBtn.classList.remove('test-success', 'test-error'); }, 1500);
+        });
+    }
+
+    // Error message göster
+    function showNumberError(message) {
+        const errorDiv = document.getElementById('numberErrorMessage');
+        errorDiv.classList.remove('ok', 'neutral');
+        errorDiv.textContent = message;
+        errorDiv.style.display = 'block';
+
+        // Shake animasyonunu yeniden tetikle
+        errorDiv.style.animation = 'none';
+        setTimeout(() => {
+            errorDiv.style.animation = 'shake 0.5s';
+        }, 10);
+    }
+
+    // Error message gizle
+    function hideNumberError() {
+        const errorDiv = document.getElementById('numberErrorMessage');
+        errorDiv.classList.remove('ok', 'neutral');
+        errorDiv.style.display = 'none';
+    }
+
+    // Rakam gir
+    function inputDigit(digit) {
+        // Error mesajını gizle (kullanıcı tekrar giriş yapıyor)
+        hideNumberError();
+
+        // Nokta kontrolü - sadece bir tane olabilir
+        if (digit === '.' && currentInputString.includes('.')) {
+            return;
+        }
+
+        // İlk karakter nokta ise başa 0 ekle
+        if (digit === '.' && currentInputString === '') {
+            currentInputString = '0.';
+        } else {
+            currentInputString += digit;
+        }
+
+        updateNumberDisplay();
+    }
+
+    // Son rakamı sil (backspace)
+    function deleteDigit() {
+        // Error mesajını gizle (kullanıcı tekrar giriş yapıyor)
+        hideNumberError();
+
+        if (currentInputString.length > 0) {
+            currentInputString = currentInputString.slice(0, -1);
+            updateNumberDisplay();
+        }
+    }
+
+    // Display güncelle
+    function updateNumberDisplay() {
+        if (currentInputString === '') {
+            document.getElementById('numberDisplayValue').textContent = '_';
+        } else {
+            document.getElementById('numberDisplayValue').textContent = currentInputString;
+        }
+    }
+
+    // Son basamağa göre step hesapla (maksimum 2 ondalık basamak)
+    function getSmartStep() {
+        if (currentInputString === '' || currentInputString === '_') {
+            return 1;
+        }
+
+        const str = currentInputString;
+
+        // Nokta var mı?
+        if (str.includes('.')) {
+            const parts = str.split('.');
+            const decimalPart = parts[1] || '';
+            const decimalPlaces = decimalPart.length;
+
+            if (decimalPlaces === 0) {
+                return 1; // "5." → +1
+            } else if (decimalPlaces === 1) {
+                return 0.1; // "5.2" → +0.1
+            } else {
+                // 2 veya daha fazla basamak → maksimum 2 basamak
+                return 0.01; // "5.25" → +0.01
+            }
+        } else {
+            // Tam sayı
+            return 1; // "1234" → +1
+        }
+    }
+
+    // Değer artır
+    function incrementValue() {
+        hideNumberError();
+
+        const step = getSmartStep();
+        const hadDecimal = currentInputString.includes('.');
+        let currentValue = parseFloat(currentInputString) || 0;
+        currentValue += step;
+
+        // Floating point hatası düzelt - maksimum 2 ondalık basamak
+        currentValue = Math.round(currentValue * 100) / 100;
+
+        // Format: eğer önceden nokta varsa, basamak sayısını koru
+        if (hadDecimal) {
+            const parts = currentInputString.split('.');
+            const decimalPlaces = parts[1] ? parts[1].length : 1;
+
+            if (decimalPlaces === 1) {
+                currentInputString = currentValue.toFixed(1);
+            } else {
+                currentInputString = currentValue.toFixed(2);
+            }
+        } else {
+            // Nokta yoksa normal string
+            currentInputString = currentValue.toString();
+        }
+
+        updateNumberDisplay();
+    }
+
+    // Değer azalt
+    function decrementValue() {
+        hideNumberError();
+
+        const step = getSmartStep();
+        const hadDecimal = currentInputString.includes('.');
+        let currentValue = parseFloat(currentInputString) || 0;
+        currentValue -= step;
+
+        // Negatif olmasını engelle
+        if (currentValue < 0) {
+            currentValue = 0;
+        }
+
+        // Floating point hatası düzelt - maksimum 2 ondalık basamak
+        currentValue = Math.round(currentValue * 100) / 100;
+
+        // Format: eğer önceden nokta varsa, basamak sayısını koru
+        if (hadDecimal) {
+            const parts = currentInputString.split('.');
+            const decimalPlaces = parts[1] ? parts[1].length : 1;
+
+            if (decimalPlaces === 1) {
+                currentInputString = currentValue.toFixed(1);
+            } else {
+                currentInputString = currentValue.toFixed(2);
+            }
+        } else {
+            // Nokta yoksa normal string
+            currentInputString = currentValue.toString();
+        }
+
+        updateNumberDisplay();
+    }
+
+    // Değeri onayla ve input'a kaydet
+    function confirmNumberValue() {
+        if (!currentEditingInput) return;
+
+        // Boş ise önceki değeri koru
+        if (currentInputString === '') {
+            closeNumberInputModal();
+            return;
+        }
+
+        // Sayıya dönüştür
+        let numValue = parseFloat(currentInputString);
+
+        // Geçersiz sayı kontrolü
+        if (isNaN(numValue)) {
+            showNumberError('⚠️ Invalid number!');
+            return;
+        }
+
+        // Negatif değerleri kontrol et
+        if (numValue < 0) {
+            showNumberError('⚠️ Negative values not allowed!');
+            return;
+        }
+
+        // Decimal / integer settings fields: [min, max, decimals]
+        var FIELD_LIMITS = {
+            'autodt-sink':     [0, 10, 1, 'm/s'],
+            'autodt-altitude': [0, 1000, 0, 'm'],
+            'steer-kp':        [0, 30, 2, 'µs/°'],
+            'steer-ki':        [0, 5, 2, 'µs/(°·s)'],
+            'steer-kd':        [0, 20, 2, 'µs/(°/s)'],
+            'steer-deadband':  [0, 20, 1, '°'],
+            'steer-max-us':    [50, 500, 0, 'µs']
+        };
+        if (FIELD_LIMITS[currentInputType]) {
+            var lim = FIELD_LIMITS[currentInputType];
+            if (numValue < lim[0] || numValue > lim[1]) {
+                showNumberError('⚠️ Out of range! Valid: ' + lim[0] + ' - ' + lim[1] + ' ' + lim[3]);
+                return;
+            }
+            currentEditingInput.value = (lim[2] === 0) ? Math.round(numValue).toString()
+                                                       : parseFloat(numValue.toFixed(lim[2])).toString();
+        } else if (isServoInput) {
+            // SERVO INPUT - Range kontrolü ve blur validation
+            const oldValue = currentEditingInput.value;
+            previousServoValues[currentEditingInput.id] = oldValue;
+
+            // Tam sayı formatı (servo için ondalık yok)
+            currentEditingInput.value = Math.round(numValue).toString();
+
+            // Servo validation
+            const isValid = validateServoRange(currentEditingInput);
+
+            if (!isValid) {
+                // Validation başarısız - modal açık kalsın, uyarı göster
+                showNumberError('⚠️ Out of range! Valid: 500–2500 µs');
+                // Input değerini önceki haline döndür
+                currentEditingInput.value = oldValue;
+                // Modal'ı kapatma
+                return;
+            }
+
+            // Başarılıysa önceki değeri güncelle
+            previousServoValues[currentEditingInput.id] = currentEditingInput.value;
+        } else {
+            // TIME INPUT - per-row range, 2 ondalık basamak
+            var tl = TIME_LIMITS[currentEditingInput.id];
+            if (tl && (numValue < tl[0] || numValue > tl[1])) {
+                showNumberError('⚠️ Out of range! Valid: ' + tl[0] + ' - ' + tl[1] + ' s');
+                return;
+            }
+
+            // Gereksiz sıfırları kaldır (0.70 → 0.7, 1.00 → 1)
+            currentEditingInput.value = parseFloat(numValue.toFixed(2)).toString();
+
+            // Başarılıysa önceki değeri güncelle
+            previousTimeValues[currentEditingInput.id] = currentEditingInput.value;
+
+            // Update disabled state for time inputs (grey color when time is 0)
+            updateAllTimerRowsDisabledState();
+        }
+
+        // Phase times feed the circle window checks; ST RU / max throw feed the steering range note.
+        if (currentInputType === 'time') updateCircleUI();
+        syncSteeringUI();
+
+        // Modal'ı kapat (sadece validation başarılıysa buraya gelir)
+        setDirty(true);
+        closeNumberInputModal();
+    }
+
+    // ========== END NUMBER INPUT MODAL FUNCTIONS ==========
+
+    // ========== TIME LIMITS ==========
+    // Valid range per time input (seconds). BU/FG = lengths, CIx start + DT = from launch,
+    // CIx time = window length (0 = off), PK = after DT. F1E max flight times are 2–5 min.
+    var TIME_LIMITS = {
+        'bu-time': [0, 5], 'fg-time': [0, 30],
+        'ci1-start': [0, 600], 'ci2-start': [0, 600], 'ci3-start': [0, 600],
+        'ci1-time': [0, 120], 'ci2-time': [0, 120], 'ci3-time': [0, 120],
+        'dt-time': [10, 900], 'pk-time': [1, 60]
+    };
+
+    // RU, TL, WW, WW2 inputları için dinamik sınır kontrolü
+    // NOT: previousServoValues zaten NUMBER INPUT MODAL FUNCTIONS bölümünde tanımlı (line 2931)
+
+    // Servo range validation — always 500–2500 µs
+    function validateServoRange(input) {
+        if (input.value === '' || input.value === '-') {
+            return true;
+        }
+        let value = parseInt(input.value);
+        if (isNaN(value)) return false;
+        return value >= 500 && value <= 2500;
+    }
+
+    // Tüm servo input'ların başlangıç değerlerini kaydet
+    document.querySelectorAll('.timer-grid input[id$="-ru"], .timer-grid input[id$="-tl"], .timer-grid input[id$="-ww"], .timer-grid input[id$="-ww2"]').forEach(input => {
+        if (!previousServoValues[input.id]) {
+            previousServoValues[input.id] = input.value;
+        }
+    });
+
+    // Pin diyagramını güncelleyen fonksiyon (S1–S6 on the header drawing, S7–S9 listed below it)
+    function updatePinDiagram() {
+        for (let i = 1; i <= 6; i++) {
+            const label = document.getElementById(`s${i}-label`);
+            if (label) label.textContent = "";
+        }
+        var extra = [];
+
+        function setPinLabel(pinNumber, labelText) {
+            if (pinNumber === 0 || isNaN(pinNumber)) return;
+            if (pinNumber >= 1 && pinNumber <= 6) {
+                const label = document.getElementById(`s${pinNumber}-label`);
+                if (label) label.textContent = labelText;
+            } else {
+                extra.push('S' + pinNumber + ' ' + labelText);
+            }
+        }
+        function pinOf(id) {
+            var el = document.getElementById(id);
+            return el ? parseInt(el.value) : 0;
+        }
+
+        setPinLabel(pinOf('ww-servo-pin'), "WW Servo");
+        setPinLabel(pinOf('ww2-servo-pin'), "WW2 Servo");
+        setPinLabel(pinOf('tl-servo-pin'), "TL Servo");
+        setPinLabel(pinOf('ru-servo-pin'), "RU Servo");
+        setPinLabel(pinOf('start-pin'), "Heading Btn");
+
+        var extraEl = document.getElementById('pin-extra-labels');
+        if (extraEl) extraEl.textContent = extra.length ? ('Other ports: ' + extra.join(' · ')) : '';
+    }
+
+    // Time Settings kolonlarının görünürlüğünü güncelle (Not Used pinler için)
+    function updateColumnVisibility() {
+        const timerGrid = document.querySelector('.timer-grid');
+        if (!timerGrid) return;
+
+        const ruPin = document.getElementById('ru-servo-pin').value;
+        const tlPin = document.getElementById('tl-servo-pin').value;
+        const wwPin = document.getElementById('ww-servo-pin').value;
+        const ww2Pin = document.getElementById('ww2-servo-pin').value;
+
+        // Not Used (value="0") ise kolonları gizle
+        timerGrid.classList.toggle('hide-ru', ruPin === '0');
+        timerGrid.classList.toggle('hide-tl', tlPin === '0');
+        timerGrid.classList.toggle('hide-ww', wwPin === '0');
+        timerGrid.classList.toggle('hide-ww2', ww2Pin === '0');
+    }
+
+    // Sayfa yüklendiğinde çalışacak kod
+    document.addEventListener('DOMContentLoaded', function() {
+        // Gear icon toggle for advanced settings
+        const gearBtn = document.getElementById('settingsGearBtn');
+        const advancedSettings = document.getElementById('advancedSettings');
+        const modelIdSection = document.querySelector('.section-before-toggle');
+
+        gearBtn.addEventListener('click', function() {
+            if (advancedSettings.style.display === 'none') {
+                // Move advancedSettings above Model Identification
+                modelIdSection.parentNode.insertBefore(advancedSettings, modelIdSection);
+                advancedSettings.style.display = 'block';
+                gearBtn.classList.add('active');
+            } else {
+                advancedSettings.style.display = 'none';
+                gearBtn.classList.remove('active');
+            }
+        });
+
+        // Model name input değiştiğinde statik gösterimi güncelle
+        var modelNameInput = document.getElementById('model-name');
+        if (modelNameInput) {
+            modelNameInput.addEventListener('input', function() {
+                var displayElem = document.getElementById('model-name-display');
+                if (displayElem) {
+                    displayElem.textContent = this.value || '—';
+                }
+            });
+        }
+
+        // Port selects: conflict check (servos + heading button) + diagram + columns
+        PORT_SELECT_IDS.forEach(function(id) {
+            document.getElementById(id).addEventListener('change', function(e) {
+                validatePinAssignments(e.target.id);
+                updatePinDiagram();
+                updateColumnVisibility();
+                if (id === 'start-pin') syncStartNote();
+                if (id === 'ru-servo-pin') syncSteeringUI();
+            });
+        });
+
+        // Seed the conflict-revert values before any device data arrives
+        PORT_SELECT_IDS.forEach(function(id) {
+            previousPinValues[id] = document.getElementById(id).value;
+        });
+
+        updatePinDiagram();
+        updateColumnVisibility();
+        syncStartNote();
+        syncSteeringUI();
+        updateAllTimerRowsDisabledState();
+        updateCircleUI();
+        renderSteerLive();
+    });
+
+    // Every port select of the form (servo outputs + heading button input)
+    var PORT_SELECT_IDS = ['ru-servo-pin', 'tl-servo-pin', 'ww-servo-pin', 'ww2-servo-pin', 'start-pin'];
+
+    function fmtNum(v) { return String(parseFloat(Number(v).toFixed(2))); }
+
+    // ========== HEADING BUTTON ==========
+    function syncStartNote() {
+        var el = document.getElementById('start-pin');
+        var note = document.getElementById('start-note');
+        if (!el || !note) return;
+        if ((parseInt(el.value) || 0) === 0) {
+            note.className = 'field-note warn';
+            note.textContent = '⚠️ No heading button port: the heading cannot be captured and the timer cannot be armed or launched.';
+        } else {
+            note.className = 'field-note';
+            note.textContent = 'Push button from S to GND. Double-click = capture heading + arm; hold and release = launch.';
+        }
+    }
+
+    // ========== STEERING ==========
+    // Steering off: the gains are greyed (kept, still saved) and the ST row is a fixed position.
+    function syncSteeringUI() {
+        var on = document.getElementById('steering').checked;
+        var gains = document.getElementById('steer-gains');
+        if (gains) gains.classList.toggle('off', !on);
+
+        var ruPin = parseInt(document.getElementById('ru-servo-pin').value) || 0;
+        var centre = parseInt(document.getElementById('st-ru').value) || 1500;
+        var max = parseInt(document.getElementById('steer-max-us').value) || 300;
+        var lo = centre - max, hi = centre + max;
+
+        var note = document.getElementById('steer-note');
+        if (note) {
+            if (!on) {
+                note.className = 'field-note';
+                note.textContent = 'Steering off: the ST row is applied as a fixed position, no heading hold.';
+            } else if (ruPin === 0) {
+                note.className = 'field-note warn';
+                note.textContent = '⚠️ The RU servo pin is "Not Used": there is no steering output. Set it in the settings (gear icon).';
+            } else {
+                note.className = 'field-note';
+                note.textContent = 'ST: rudder ' + lo + '–' + hi + ' µs around the ST row\'s RU (' + centre + ' µs ± ' + max + ' µs).';
+            }
+        }
+        var rn = document.getElementById('steer-range-note');
+        if (rn) {
+            if (lo < 500 || hi > 2500) {
+                rn.className = 'field-note warn';
+                rn.textContent = '⚠️ ST RU ' + centre + ' ± ' + max + ' µs goes outside 500–2500 µs: the servo end is reached first.';
+            } else {
+                rn.className = 'field-note';
+                rn.textContent = 'In ST the rudder stays between ' + lo + ' and ' + hi + ' µs (ST row RU ' + centre + ' µs).';
+            }
+        }
+    }
+
+    // ========== LIVE HEADING / TARGET / RUDDER ==========
+    // The app calls onSteerUpdate('F1E_STEER:<target deg or -1>,<heading deg>,<rudder us>,<cal 0/1>')
+    // about every second while the form is open, and onTelemetryUpdate('TELEMETRY:...') with the full
+    // telemetry line (field 17 after the prefix = AHRS heading). Older than 10 s = shown as "—".
+    var STEER_LIVE_MAX_AGE_MS = 10000;
+    var steerLive = { heading: null, headingAt: 0, target: null, rudder: null, cal: null, at: 0 };
+
+    function wrap360(v) { return ((v % 360) + 360) % 360; }
+    function fmtDeg(v) {
+        var d = Math.round(wrap360(v)) % 360;
+        return (d < 10 ? '00' : (d < 100 ? '0' : '')) + d + '°';
+    }
+
+    function onSteerUpdate(line) {
+        var s = String(line || '').trim();
+        if (s.indexOf('F1E_STEER:') === 0) s = s.substring(10);
+        var f = s.split(',');
+        if (f.length < 4) return;
+        var tgt = parseFloat(f[0]), hdg = parseFloat(f[1]), ru = parseInt(f[2]), cal = parseInt(f[3]);
+        var now = Date.now();
+        steerLive.target = (isFinite(tgt) && tgt >= 0) ? wrap360(tgt) : null;
+        steerLive.rudder = isFinite(ru) ? ru : null;
+        steerLive.cal = (cal === 0 || cal === 1) ? cal : null;
+        steerLive.at = now;
+        if (isFinite(hdg) && hdg >= 0) {
+            steerLive.heading = wrap360(hdg);
+            steerLive.headingAt = now;
+        }
+        renderSteerLive();
+    }
+
+    function onTelemetryUpdate(line) {
+        var s = String(line || '');
+        if (s.indexOf('TELEMETRY:') === 0) s = s.substring(10);
+        var f = s.split(',');
+        if (f.length > 17) {
+            var h = parseFloat(f[17]);
+            if (isFinite(h)) {
+                steerLive.heading = wrap360(h);
+                steerLive.headingAt = Date.now();
+                renderSteerLive();
+            }
+        }
+    }
+
+    function renderSteerLive() {
+        var el = document.getElementById('steer-live');
+        if (!el) return;
+        var now = Date.now();
+        var steerFresh = steerLive.at > 0 && (now - steerLive.at) <= STEER_LIVE_MAX_AGE_MS;
+        var headingFresh = steerLive.headingAt > 0 && (now - steerLive.headingAt) <= STEER_LIVE_MAX_AGE_MS;
+        var h = headingFresh ? fmtDeg(steerLive.heading) : '—';
+        var t = steerFresh ? (steerLive.target === null ? 'none' : fmtDeg(steerLive.target)) : '—';
+        var r = (steerFresh && steerLive.rudder !== null) ? (steerLive.rudder + ' µs') : '—';
+        el.innerHTML = 'Heading ' + h + '<span class="sep">·</span>Target ' + t + '<span class="sep">·</span>Rudder ' + r;
+        el.classList.toggle('stale', !steerFresh && !headingFresh);
+        el.title = (steerFresh || headingFresh) ? 'Live values from the timer' : 'No steering data from the timer for 10 s';
+
+        var warn = document.getElementById('compass-warn');
+        if (warn) warn.style.display = (steerFresh && steerLive.cal === 0) ? 'block' : 'none';
+    }
+    setInterval(renderSteerLive, 2000);
+
+    // ========== CIRCLE WINDOWS ==========
+    var CI_KEYS = ['ci1', 'ci2', 'ci3'];
+
+    // Checks one preset's times: { errors: [...] (block SAVE), warnings: [...], stStart, dt, active }.
+    // t = { bu, fg, dt, ci1: {start, time}, ... } in seconds.
+    function checkCircleWindows(t) {
+        var errors = [], warnings = [];
+        var stStart = (Number(t.bu) || 0) + (Number(t.fg) || 0);
+        var dt = Number(t.dt) || 0;
+        var active = [];
+        CI_KEYS.forEach(function(k) {
+            var w = t[k] || {};
+            var len = Number(w.time) || 0, start = Number(w.start) || 0;
+            if (len > 0) active.push({ key: k, name: k.toUpperCase(), start: start, end: start + len });
+        });
+        active.sort(function(a, b) { return a.start - b.start; });
+        for (var i = 1; i < active.length; i++) {
+            var p = active[i - 1], c = active[i];
+            if (c.start < p.end) {
+                errors.push(p.name + ' (' + fmtNum(p.start) + '–' + fmtNum(p.end) + ' s) and ' + c.name +
+                            ' (' + fmtNum(c.start) + '–' + fmtNum(c.end) + ' s) overlap.');
+            }
+        }
+        active.forEach(function(w) {
+            if (w.start < stStart) {
+                warnings.push(w.name + ' starts at ' + fmtNum(w.start) + ' s, before ST begins (' + fmtNum(stStart) + ' s = BU + FG).');
+            }
+            if (dt > 0 && w.start >= dt) {
+                warnings.push(w.name + ' starts at ' + fmtNum(w.start) + ' s, at or after DT (' + fmtNum(dt) + ' s): it is never used.');
+            } else if (dt > 0 && w.end > dt) {
+                warnings.push(w.name + ' ends at ' + fmtNum(w.end) + ' s, after DT (' + fmtNum(dt) + ' s): DT ends it early.');
+            }
+        });
+        if (dt > 0 && dt <= stStart) {
+            warnings.push('DT (' + fmtNum(dt) + ' s) comes before ST begins (' + fmtNum(stStart) + ' s): no steering phase.');
+        }
+        return { errors: errors, warnings: warnings, stStart: stStart, dt: dt, active: active };
+    }
+
+    function readTimesFromDom() {
+        function v(id) { var el = document.getElementById(id); return el ? (parseFloat(el.value) || 0) : 0; }
+        var t = { bu: v('bu-time'), fg: v('fg-time'), dt: v('dt-time') };
+        CI_KEYS.forEach(function(k) { t[k] = { start: v(k + '-start'), time: v(k + '-time') }; });
+        return t;
+    }
+
+    function readTimesFromPreset(p) {
+        var tm = (p && p.timers) || {};
+        function g(k, f) { return Number(tm[k] && tm[k][f]) || 0; }
+        var t = { bu: g('bu', 'time'), fg: g('fg', 'time'), dt: g('dt', 'time') };
+        CI_KEYS.forEach(function(k) { t[k] = { start: g(k, 'start'), time: g(k, 'time') }; });
+        return t;
+    }
+
+    function updateCircleUI() {
+        var r = checkCircleWindows(readTimesFromDom());
+        var st = document.getElementById('st-from');
+        if (st) st.textContent = 'from ' + fmtNum(r.stStart) + ' s';
+
+        var box = document.getElementById('ci-status');
+        if (!box) return;
+        box.innerHTML = '';
+        var lines, kind;
+        if (r.errors.length) {
+            kind = 'error';
+            lines = r.errors.map(function(e) { return '⚠️ ' + e + ' SAVE is blocked until they no longer overlap.'; });
+        } else if (r.warnings.length) {
+            kind = 'warn';
+            lines = r.warnings.map(function(w) { return 'ℹ️ ' + w; });
+        } else {
+            kind = 'ok';
+            var parts = ['ST from ' + fmtNum(r.stStart) + ' s'];
+            r.active.forEach(function(w) { parts.push(w.name + ' ' + fmtNum(w.start) + '–' + fmtNum(w.end) + ' s'); });
+            parts.push('DT ' + fmtNum(r.dt) + ' s');
+            lines = ['✓ ' + parts.join(' · ') + (r.active.length ? '' : ' · no circle windows')];
+        }
+        box.className = 'table-status ' + kind;
+        lines.forEach(function(text) {
+            var d = document.createElement('div');
+            d.textContent = text;
+            box.appendChild(d);
+        });
+    }
+
+    // Save check over every preset of the draft. Returns a message, or null when no windows overlap.
+    function findInvalidCirclePreset() {
+        if (!fullDeviceJson || !fullDeviceJson.presets) return null;
+        for (var i = 0; i < fullDeviceJson.presets.length; i++) {
+            var p = fullDeviceJson.presets[i];
+            var r = checkCircleWindows(readTimesFromPreset(p));
+            if (r.errors.length) {
+                return 'Preset "' + (p['preset-name'] || ('Preset ' + p['preset-index'])) + '": ' + r.errors[0] +
+                       '\n\nMove or shorten a window (length 0 = off), then press SAVE again.';
+            }
+        }
+        return null;
+    }
+
+    // Flutter'dan gelen JSON verilerini forma yükle (F1E-specific)
+    function loadPresetDataFromJSON(jsonString) {
+        try {
+            if (!jsonString || typeof jsonString !== 'string') {
+                throw new Error('Invalid JSON string provided');
+            }
+
+            var presetData = JSON.parse(jsonString);
+
+            // Düz alanları doldur (preset-name, preset-index, vb.)
+            for (var key in presetData) {
+                if (key === 'timers') continue; // timers'ı ayrı işle
+
+                var element = document.getElementById(key);
+                if (element) {
+                    if (element.type === 'checkbox') {
+                        element.checked = presetData[key] === 1 || presetData[key] === '1';
+                    } else {
+                        element.value = presetData[key];
+                    }
+                }
+            }
+
+            // Desk mode defaults to ON: settings without the key (older timers) show it switched on.
+            var deskBox = document.getElementById('desk-mode');
+            if (deskBox) deskBox.checked = !(presetData['desk-mode'] === 0 || presetData['desk-mode'] === '0' || presetData['desk-mode'] === false);
+
+            // F1E keys an older or hand-edited file may lack: the firmware's own defaults (JSON.h),
+            // so a field never keeps the value of a previously shown timer or preset.
+            var F1E_DEFAULTS = {
+                'start-pin': 2, 'steer-max-us': 300,
+                'steer-kp': 5, 'steer-ki': 0.5, 'steer-kd': 2, 'steer-deadband': 0
+            };
+            Object.keys(F1E_DEFAULTS).forEach(function(k) {
+                var el = document.getElementById(k);
+                if (el && (presetData[k] === undefined || presetData[k] === null)) el.value = F1E_DEFAULTS[k];
+            });
+            // Booleans: steering defaults to ON, steer-reverse to OFF.
+            var steerVal = presetData['steering'];
+            document.getElementById('steering').checked =
+                !(steerVal === false || steerVal === 0 || steerVal === '0' || steerVal === 'false');
+            var revVal = presetData['steer-reverse'];
+            document.getElementById('steer-reverse').checked = (revVal === true || revVal === 1 || revVal === '1' || revVal === 'true');
+
+            // Strobe bits'i genişlet (8 bit)
+            if (presetData['strobe-value'] !== undefined) {
+                var strobeValue = parseInt(presetData['strobe-value']);
+
+                // Her bir biti kontrol et ve checkbox'ı işaretle
+                for (var i = 7; i >= 0; i--) {
+                    var bit = (strobeValue >> i) & 1;
+                    var checkbox = document.getElementById('bit' + i);
+                    if (checkbox) {
+                        checkbox.checked = (bit === 1);
+                    }
+                }
+
+                // Explicit "strobe-disable" flag wins; older presets without it fall back to
+                // "strobe-value == 0 means disabled". Pass it through so the toggle + greying
+                // are set correctly (and a disabled preset with value 0 is handled).
+                var explicitDisable = (presetData['strobe-disable'] === true);
+                if (typeof syncStrobeDisableUI === 'function') {
+                    syncStrobeDisableUI(explicitDisable);
+                }
+
+                // Strobe LED animasyonunu güncelle
+                if (typeof updateStrobeAnimation === 'function') {
+                    updateStrobeAnimation();
+                }
+            }
+
+            // Timers nested yapısını işle
+            if (presetData.timers) {
+                for (var timerKey in presetData.timers) {
+                    var timer = presetData.timers[timerKey];
+
+                    // time / start değeri varsa
+                    if (timer.time !== undefined) {
+                        var timeElement = document.getElementById(timerKey + '-time');
+                        if (timeElement) timeElement.value = timer.time;
+                    }
+                    if (timer.start !== undefined) {
+                        var startElement = document.getElementById(timerKey + '-start');
+                        if (startElement) startElement.value = timer.start;
+                    }
+
+                    // ru, tl, ww, ww2 pozisyonları — always µs directly
+                    ['ru', 'tl', 'ww', 'ww2'].forEach(function(servo) {
+                        if (timer[servo] !== undefined) {
+                            var servoElement = document.getElementById(timerKey + '-' + servo);
+                            if (servoElement) {
+                                servoElement.value = timer[servo];
+                                previousServoValues[servoElement.id] = String(timer[servo]);
+                            }
+                        }
+                    });
+                }
+            }
+
+            // Pin değerlerini başlangıç değeri olarak kaydet (çakışma kontrolü için)
+            PORT_SELECT_IDS.forEach(function(id) {
+                previousPinValues[id] = document.getElementById(id)?.value || '0';
+            });
+            syncStartNote();
+
+            // Pin diyagramını ve kolon görünürlüğünü güncelle
+            if (typeof updatePinDiagram === 'function') {
+                updatePinDiagram();
+            }
+            if (typeof updateColumnVisibility === 'function') {
+                updateColumnVisibility();
+            }
+
+            // Update timer row disabled states based on time values
+            if (typeof updateAllTimerRowsDisabledState === 'function') {
+                updateAllTimerRowsDisabledState();
+            }
+            updateCircleUI();
+            syncSteeringUI();
+            renderSteerLive();
+            return true;
+
+        } catch (e) {
+            console.error('❌ Error loading preset data:', e);
+            showMessage('⚠️', 'Preset not loaded', 'Failed to load preset data: ' + e.message);
+            return false;
+        }
+    }
+
+    // Function Info Modal System
+    const functionInfoData = {
+        'ru-servo': {
+            icon: '🧭',
+            title: 'RU Servo (Steering Rudder)',
+            description: "The steering servo of the F1E model.\n\nIn the ST phase the timer moves the rudder around the ST row's RU value to hold the captured heading, at most ± Max Throw. In every other row the rudder simply goes to that row's RU value (CI rows: the circle).\n\nChoose a port that is not used by another servo or by the heading button. 'Not Used' = no steering output."
+        },
+        'tl-servo': {
+            icon: '🎚️',
+            title: 'TL Servo (Stab)',
+            description: "Stabilizer servo: the bunt after launch (BU row) and the DT position (DT row, default 2000 µs).\n\nChoose a port that is not used by another servo or by the heading button."
+        },
+        'ww-servo': {
+            icon: '🎚️',
+            title: 'WW Servo (optional)',
+            description: "Optional extra servo, e.g. a wing or a second control surface. Each row sets its position.\n\nSet to 'Not Used' if the model has none: its column is hidden in the phase table."
+        },
+        'ww2-servo': {
+            icon: '🎚️',
+            title: 'WW2 Servo (optional)',
+            description: "Second optional extra servo. Each row sets its position.\n\nSet to 'Not Used' if the model has none: its column is hidden in the phase table."
+        },
+        'start-pin': {
+            icon: '🔘',
+            title: 'Heading Button Port',
+            description: "Servo port of the heading / start button: push button from S to GND (internal pull-up).\n\n• ON: point the model along the wanted heading and DOUBLE-click = heading captured + armed (servos go to the LC row).\n• Armed: two short presses = capture the heading again.\n• Armed: hold the button while holding the model; after 0.5 s the ready tone sounds. RELEASE = LAUNCH. Releasing before the tone cancels — the timer stays armed.\n• Held for more than 15 s = cancel.\n\nWith Steering on, arming is refused when the compass is missing or not calibrated."
+        },
+        'steer-reverse': {
+            icon: '🔁',
+            title: 'Reverse Steering',
+            description: "Flips the direction of the steering correction.\n\nCheck it on the bench with the live strip: with a heading captured, turn the model away from the target heading — the rudder must move so that it steers the model back. If it moves the other way, switch Reverse on.\n\nDevice setting (applies to all presets)."
+        },
+        'steer-max-us': {
+            icon: '↔️',
+            title: 'Steering Max Throw (± µs)',
+            description: "Largest steering deflection around the ST row's RU value, 50–500 µs (default 300).\n\nIn ST the rudder stays between RU − Max Throw and RU + Max Throw, however large the heading error is. Start small and increase it if the model does not hold the heading.\n\nDevice setting (applies to all presets)."
+        },
+        'steering': {
+            icon: '🧭',
+            title: 'Steering (Heading Hold)',
+            description: "Automatic steering in the ST phase, from the end of FG until DT.\n\nOn: the rudder holds the heading captured with the button:\nRU = ST row RU + Kp·error + Ki·∫error − Kd·yaw rate\nlimited to ± Max Throw. Error = target − heading, wrapped to −180…+180°. Errors smaller than the deadband are not corrected. Reverse Steering flips the sign.\n\nOff: the ST row is applied as a fixed position (no steering).\n\nOnly the compass direction and the flight time are used — never the position (FAI F1E.1). With Steering on, arming needs a calibrated compass.\n\nPer preset."
+        },
+        'steer-kp': {
+            icon: '🎛️',
+            title: 'Steering Kp',
+            description: "Proportional gain, 0–30 µs per degree of heading error (default 5).\n\nHigher = stronger correction. Too high makes the model weave from side to side."
+        },
+        'steer-ki': {
+            icon: '🎛️',
+            title: 'Steering Ki',
+            description: "Integral gain, 0–5 µs per degree·second (default 0.5).\n\nRemoves a steady offset from the target heading (trim, side wind). Too high gives slow swinging around the heading. 0 = no integral."
+        },
+        'steer-kd': {
+            icon: '🎛️',
+            title: 'Steering Kd',
+            description: "Damping gain, 0–20 µs per degree/second of yaw rate (default 2).\n\nCalms overshoot and weaving: the faster the model is turning, the more the rudder counteracts. 0 = no damping."
+        },
+        'steer-deadband': {
+            icon: '🎯',
+            title: 'Steering Deadband',
+            description: "Heading errors smaller than this (0–20°) are not corrected. 0 = always correct.\n\nA few degrees save servo movement and battery in calm air."
+        },
+        'steer-live': {
+            icon: '📡',
+            title: 'Live Heading',
+            description: "Live values from the timer, about once a second while this page is open:\n\n• Heading: compass heading of the model now.\n• Target: the heading captured with the button ('none' before a capture).\n• Rudder: the RU pulse the timer sends now.\n\n'—' = no data from the timer for 10 s.\n\nIf the compass is not calibrated a warning appears below: calibrate it in Timer Device Settings → Sensor Calibration."
+        },
+        'desk-mode': {
+            icon: '🤫',
+            title: 'Desk Mode',
+            description: "Keeps the timer quiet and dim while you work on it at the table.\n\nWhen on, and the model is on the ground (not launched, not in PARK, less than 5 m above where it was switched on), the buzzer plays at 1/10 volume and the strobe lights at 5 % brightness (the small status LED is not dimmed).\n\nFrom launch, in PARK and above 5 m everything is at full volume and brightness again. The low-battery warning is always at full volume.\n\nDevice setting (applies to all presets). On by default."
+        },
+        'strobe-disable': {
+            icon: '🚫',
+            title: 'Disable Strobe',
+            description: "Turns the strobe beacon off completely for this preset.\n\nWhen checked, the strobe pattern is set to empty (nothing flashes) and the pattern checkboxes are greyed out. Unchecking restores your previous pattern.\n\nUse this for models where a strobe is not wanted, or to save power. Per-preset — you can disable the strobe on one preset and keep it on another.\n\nNote: the DT locator flash (on RDT / de-thermalization) and the fast 'ready' flash before launch are separate and still work."
+        },
+        'max-sink': {
+            icon: '📉',
+            title: 'Max Sink Rate',
+            description: "Maximum descent rate (in meters per second) before automatic DT activation.\n\nIf the model descends faster than this rate, the timer triggers DT to prevent a dangerous dive or crash.\n\nTypical values: 2-5 m/s\n\nLower values provide more safety but may trigger false positives in turbulent air."
+        },
+        'max-altitude': {
+            icon: '⛰️',
+            title: 'Max Altitude',
+            description: "Maximum altitude (in meters) before automatic DT activation.\n\nIf the model climbs above this altitude (e.g. in strong slope lift), the timer triggers DT to comply with competition rules or prevent fly-aways.\n\nTypical values: 200-500 m depending on the rules.\n\nThere is no distance auto-DT in F1E: it would use the GPS position, which F1E.1 does not allow."
+        },
+        'flip-loop-detection': {
+            icon: '🔄',
+            title: 'Flip & Loop Detection',
+            description: "Enables automatic DT when aerobatic maneuvers (flips or loops) are detected using gyroscope data.\n\nThis safety feature prevents the model from entering uncontrolled aerobatic flight that could lead to structural damage or loss of control.\n\nDetection thresholds:\n• 2.5G for flips\n• 45° for loops\n• 180°/s for spins"
+        },
+        'on': {
+            icon: '⏻',
+            title: 'On (Power-On Position)',
+            description: "Servo positions in ON mode, after power-on. No time.\n\nIn ON, Bluetooth is on and settings can be changed with the phone near the timer.\n\nTo capture the heading and arm: point the model along the wanted heading and double-click the heading button. The servos go to the LC row.\n\nWith Steering on, arming is refused when the compass is missing or not calibrated (Timer Device Settings → Sensor Calibration)."
+        },
+        'lc': {
+            icon: '🚀',
+            title: 'LC (Armed / Before Launch)',
+            description: "Servo positions while the timer is armed and while the button is held before launch. No time.\n\nHold the button while holding the model: after 0.5 s the ready tone sounds. RELEASE = LAUNCH: BU starts and the DT time runs from this moment.\n\nReleasing before the tone cancels — the timer stays armed. Two short presses while armed capture the heading again. Held for more than 15 s = cancel."
+        },
+        'bu': {
+            icon: '⤵️',
+            title: 'BU (Bunt)',
+            description: "Applied at launch (button release): the bunt that takes the model from the hand-launch attitude into the glide.\n\n⏱️ TIME: length of the bunt in seconds (0–5 s, default 1.2). Then FG follows, or ST when FG is 0.\n\nRDT or auto-DT go straight to DT."
+        },
+        'fg': {
+            icon: '➡️',
+            title: 'FG (Fast Glide)',
+            description: "Fast glide after the bunt, e.g. to get away from the slope edge quickly.\n\n⏱️ TIME: length in seconds after BU (0–30 s). 0 = skipped (greyed out): ST starts straight after BU."
+        },
+        'st': {
+            icon: '🧭',
+            title: 'ST (Steering)',
+            description: "Steering phase: from the end of FG (BU + FG seconds after launch, shown in the time cell) until DT. No own time.\n\nWith Steering on, the RU value of this row is the centre of the steering: the rudder moves around it to hold the captured heading (± Max Throw). TL / WW / WW2 are held at this row's values.\n\nWith Steering off this row is a fixed position.\n\nThe circle windows CI1–CI3 can interrupt it."
+        },
+        'ci1': {
+            icon: '🔄',
+            title: 'CI1 (Circle Window 1)',
+            description: "Circle window 1 inside the ST phase.\n\n⏱️ at = start, seconds from launch (0–600). for = length in seconds (0–120). Length 0 = window off (greyed out).\n\nDuring the window the steering pauses and the whole row is applied: its RU sets the circle direction and how tight the circle is; TL / WW / WW2 as set. When the window ends, the heading hold resumes on the captured heading.\n\nWindows must not overlap (SAVE is blocked), should start after ST begins (BU + FG) and should end before DT."
+        },
+        'ci2': {
+            icon: '🔄',
+            title: 'CI2 (Circle Window 2)',
+            description: "Circle window 2 inside the ST phase.\n\n⏱️ at = start, seconds from launch (0–600). for = length in seconds (0–120). Length 0 = window off (greyed out).\n\nDuring the window the steering pauses and the whole row is applied: its RU sets the circle direction and how tight the circle is; TL / WW / WW2 as set. When the window ends, the heading hold resumes on the captured heading.\n\nWindows must not overlap (SAVE is blocked), should start after ST begins (BU + FG) and should end before DT."
+        },
+        'ci3': {
+            icon: '🔄',
+            title: 'CI3 (Circle Window 3)',
+            description: "Circle window 3 inside the ST phase.\n\n⏱️ at = start, seconds from launch (0–600). for = length in seconds (0–120). Length 0 = window off (greyed out).\n\nDuring the window the steering pauses and the whole row is applied: its RU sets the circle direction and how tight the circle is; TL / WW / WW2 as set. When the window ends, the heading hold resumes on the captured heading.\n\nWindows must not overlap (SAVE is blocked), should start after ST begins (BU + FG) and should end before DT."
+        },
+        'dt': {
+            icon: '🪂',
+            title: 'De-Thermalization (DT)',
+            description: "Servos move to positions that increase drag and reduce lift, for a rapid descent. The steering stops.\n\n⏱️ TIME: DT time from launch, 10–900 s (default 300). F1E maximum flight times are 2–5 min — set the DT for the round.\n\nRDT (the only remote function allowed) and auto-DT go straight to DT at any time."
+        },
+        'pk': {
+            icon: '🅿️',
+            title: 'Park',
+            description: "Final parking position after landing, for storage and transport.\n\n⏱️ TIME: seconds in DT before the servos move to Park (1–60 s). Example: 2 → 2 seconds after DT the servos move to Park."
+        },
+    };
+
+    function showFunctionInfo(functionKey) {
+        const info = functionInfoData[functionKey];
+        if (!info) {
+            console.error('No info found for function:', functionKey);
+            return;
+        }
+
+        // Update modal content
+        document.getElementById('functionInfoIcon').textContent = info.icon;
+        document.getElementById('functionInfoTitle').textContent = info.title;
+        document.getElementById('functionInfoBody').textContent = info.description;
+
+        // Show modal
+        document.getElementById('functionInfoModal').style.display = 'flex';
+    }
+
+    // Generic message box. Used instead of window alerts, which the app WebView does not display.
+    function showMessage(icon, title, text) {
+        document.getElementById('functionInfoIcon').textContent = icon || 'ℹ️';
+        document.getElementById('functionInfoTitle').textContent = title || '';
+        document.getElementById('functionInfoBody').textContent = text || '';
+        document.getElementById('functionInfoModal').style.display = 'flex';
+    }
+
+    function closeFunctionInfoModal() {
+        document.getElementById('functionInfoModal').style.display = 'none';
+    }
+
+    // Close modal when clicking outside
+    document.getElementById('functionInfoModal').addEventListener('click', function(event) {
+        if (event.target === this) {
+            closeFunctionInfoModal();
+        }
+    });
+
+    // Close number input modal when clicking outside
+    document.getElementById('numberInputModal').addEventListener('click', function(event) {
+        if (event.target === this) {
+            closeNumberInputModal();
+        }
+    });
+
+    // Any user edit inside the form marks the draft dirty (programmatic loads fire no events; values
+    // set through the number keypad are marked in confirmNumberValue). The pin-mapping check runs
+    // after the element's own handler.
+    ['input', 'change'].forEach(function(type) {
+        document.addEventListener(type, function(e) {
+            if (!e.isTrusted || !fullDeviceJson || !e.target || !e.target.closest) return;
+            if (e.target.id === 'preset-selector' || !e.target.closest('form')) return;
+            setDirty(true);
+            setTimeout(refreshServoTestAvailability, 0);
+        }, true);
+    });
+
+    // Tell the app the page is ready for initializeWithFullJson() — instead of a fixed delay.
+    var formReadySent = false;
+    function sendFormReady() {
+        if (formReadySent) return;
+        formReadySent = true;
+        postToApp({ FORM_READY: { version: (document.getElementById('vfFormVersion') || {}).textContent || '' } });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', sendFormReady);
+    } else {
+        sendFormReady();
+    }
+
+    // Escape key cancels the number input modal and reverts to the previous value (#7).
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape') {
+            const modal = document.getElementById('numberInputModal');
+            if (modal && modal.style.display !== 'none' && modal.style.display !== '') {
+                closeNumberInputModal();
+            }
+        }
+    });
+    // ===== Demo mode (plain browser, no app) =====
+    // Open the file with ?demo appended (e.g. file:///…/F1E_v2.00.html?demo). The form then loads the
+    // firmware's default F1E settings + preset (JSON.h), simulates the live steering strip (slowly
+    // drifting heading, target 090°) and logs what it would send to the app (save payload, Test
+    // buttons) in the browser console; the last save payload is kept in window.lastDemoPayload.
+    // ?demo&uncal simulates an uncalibrated compass. Inside the app (FormChannel present) this never runs.
+    (function demoMode() {
+        if (typeof FormChannel !== 'undefined') return;
+        if (!/[?&#]demo\b/.test(location.search + location.hash)) return;
+        var S = function() { return { ru: 1500, tl: 1500, ww: 1500, ww2: 1500 }; };
+        function T(extra) { return Object.assign(S(), extra); }
+        var demo = {
+            settings: {
+                'firmware-version': 'v2.00', 'device-serial': 'DEMO', 'load-html': 'F1E_v2.00.html',
+                'model-class': 'F1E', 'schema-version': 1, 'model-name': 'TestModel', 'ble-name': 'default',
+                'selected-preset-index': 1, 'ru-servo-pin': 1, 'tl-servo-pin': 3, 'ww-servo-pin': 5, 'ww2-servo-pin': 0,
+                'start-pin': 2, 'steer-reverse': false, 'steer-max-us': 300,
+                'max-sink-value': 2.0, 'max-altitude-value': 500, 'flip-loop-detection': 0, 'desk-mode': 1,
+                'range-mode': '1000-2000', 'time-mode': 'interval',
+                'presets': ['preset1.json']
+            },
+            presets: [{
+                'preset-name': 'default', 'preset-index': 1, 'strobe-value': 148, 'strobe-disable': false,
+                'steering': true, 'steer-kp': 5.0, 'steer-ki': 0.5, 'steer-kd': 2.0, 'steer-deadband': 0,
+                timers: {
+                    on:  S(),
+                    lc:  S(),
+                    bu:  T({ time: 1.2 }),
+                    fg:  T({ time: 0 }),
+                    st:  S(),
+                    ci1: T({ start: 60,  time: 0 }),
+                    ci2: T({ start: 120, time: 0 }),
+                    ci3: T({ start: 180, time: 0 }),
+                    dt:  { time: 300, ru: 1500, tl: 2000, ww: 1500, ww2: 1500 },
+                    pk:  T({ time: 2 })
+                }
+            }]
+        };
+        window.FormChannel = {
+            postMessage: function(msg) {
+                console.log('[demo] to app:', msg);
+                var data = {};
+                try { data = JSON.parse(msg); } catch (e) { return; }
+                if (data.settings && data.presets) {
+                    window.lastDemoPayload = data;
+                    setTimeout(function() { onSaveComplete(true, 'Demo: save payload logged to the console (window.lastDemoPayload).'); }, 600);
+                } else if (data.SET_SERVO_POS) {
+                    var servo = data.SET_SERVO_POS.servo;
+                    setTimeout(function() { onServoTestResult(servo, true, 'Moved'); }, 300);
+                }
+            }
+        };
+        function start() {
+            initializeWithFullJson(JSON.stringify(demo));
+            var cal = /[?&#]uncal\b/.test(location.search + location.hash) ? 0 : 1;
+            var target = 90, t0 = Date.now();
+            function tick() {
+                var t = (Date.now() - t0) / 1000;
+                var heading = wrap360(target + 25 * Math.sin(t / 30) + 6 * Math.sin(t / 7) + (Math.random() - 0.5) * 2);
+                var err = ((target - heading + 540) % 360) - 180;
+                var max = parseInt(document.getElementById('steer-max-us').value) || 300;
+                var kp = parseFloat(document.getElementById('steer-kp').value) || 0;
+                var centre = parseInt(document.getElementById('st-ru').value) || 1500;
+                var sign = document.getElementById('steer-reverse').checked ? -1 : 1;
+                var ru = Math.round(centre + Math.max(-max, Math.min(max, sign * kp * err)));
+                onSteerUpdate('F1E_STEER:' + target + ',' + heading.toFixed(0) + ',' + ru + ',' + cal);
+                var f = []; for (var i = 0; i < 20; i++) f.push('0');
+                f[17] = heading.toFixed(1);
+                onTelemetryUpdate('TELEMETRY:' + f.join(','));
+            }
+            tick();
+            setInterval(tick, 1000);
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+        else setTimeout(start, 0);
+    })();
+</script>
+
+</body>
+</html>

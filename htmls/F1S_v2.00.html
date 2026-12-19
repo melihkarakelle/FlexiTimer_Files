@@ -3537,17 +3537,20 @@
             }
             currentEditingInput.value = parseFloat(numValue.toFixed(2)).toString();
         } else if (currentInputType === 'esc-us') {
-            // ESC MIN / MAX - 500 to 2500 µs, integer, min < max
-            if (numValue < 500 || numValue > 2500) {
-                showNumberError('⚠️ Out of range! Valid: 500 - 2500 µs');
+            // ESC MIN / MAX - same limits as the firmware (Timer_F1Q.ino f1q_read_settings):
+            // Min (stop) 800 - 1500 µs, Max (full) 1500 - 2200 µs, Max at least 200 µs above Min.
+            // Outside them the timer does not drive the ESC at all and refuses to arm.
+            var isEscMax = (currentEditingInput.id === 'esc-max-us');
+            var escLo = isEscMax ? 1500 : 800, escHi = isEscMax ? 2200 : 1500;
+            if (numValue < escLo || numValue > escHi) {
+                showNumberError('⚠️ Out of range! Valid: ' + escLo + ' - ' + escHi + ' µs');
                 return;
             }
             var escUs = Math.round(numValue);
-            var isEscMax = (currentEditingInput.id === 'esc-max-us');
             var otherUs = parseInt(document.getElementById(isEscMax ? 'esc-min-us' : 'esc-max-us').value);
-            if (!isNaN(otherUs) && (isEscMax ? escUs <= otherUs : escUs >= otherUs)) {
-                showNumberError(isEscMax ? ('⚠️ ESC Max must be higher than ESC Min (' + otherUs + ' µs)')
-                                         : ('⚠️ ESC Min must be lower than ESC Max (' + otherUs + ' µs)'));
+            if (!isNaN(otherUs) && (isEscMax ? escUs < otherUs + 200 : escUs > otherUs - 200)) {
+                showNumberError(isEscMax ? ('⚠️ ESC Max must be at least 200 µs above ESC Min (' + otherUs + ' µs)')
+                                         : ('⚠️ ESC Min must be at least 200 µs below ESC Max (' + otherUs + ' µs)'));
                 return;
             }
             currentEditingInput.value = escUs.toString();

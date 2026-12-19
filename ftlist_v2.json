@@ -1,19 +1,11 @@
 {
-  "_comment": "Firmware catalogue for the LoRa timer (hardware nRF52832-v3-LoRa, firmware v2.xx), read by app builds after 1.0.2+18. Newest entry first. Every entry must name its hardware; the app hides entries for any other hardware. ftlist.json stays the v1.x (2.4 GHz) catalogue for older apps.",
+  "_comment": "Firmware catalogue for the LoRa timer (hardware nRF52832-v3-LoRa, firmware v2.xx), read by app builds after 1.0.2+18. Entries in alphabetical order of firmware_name (model class), one per class. Every entry must name its hardware; the app hides entries for any other hardware. ftlist.json stays the v1.x (2.4 GHz) catalogue for older apps.",
   "firmwares": [
     {
       "firmware_name": "F1A Firmware v2.07",
       "firmware_code": "F1A_207",
       "firmware_link": "https://github.com/melihkarakelle/FlexiTimer_Files/raw/main/firmwares/F1A_v2_07.zip",
       "html_link": "https://raw.githubusercontent.com/melihkarakelle/FlexiTimer_Files/main/htmls/F1A_v2.07.html",
-      "firmware_type": "firmware",
-      "hardware": "nRF52832-v3-LoRa"
-    },
-    {
-      "firmware_name": "F1H Firmware v2.00",
-      "firmware_code": "F1H_200",
-      "firmware_link": "https://github.com/melihkarakelle/FlexiTimer_Files/raw/main/firmwares/F1H_v2_00.zip",
-      "html_link": "https://raw.githubusercontent.com/melihkarakelle/FlexiTimer_Files/main/htmls/F1H_v2.00.html",
       "firmware_type": "firmware",
       "hardware": "nRF52832-v3-LoRa"
     },
@@ -26,22 +18,6 @@
       "hardware": "nRF52832-v3-LoRa"
     },
     {
-      "firmware_name": "F1G Firmware v2.00",
-      "firmware_code": "F1G_200",
-      "firmware_link": "https://github.com/melihkarakelle/FlexiTimer_Files/raw/main/firmwares/F1G_v2_00.zip",
-      "html_link": "https://raw.githubusercontent.com/melihkarakelle/FlexiTimer_Files/main/htmls/F1G_v2.00.html",
-      "firmware_type": "firmware",
-      "hardware": "nRF52832-v3-LoRa"
-    },
-    {
-      "firmware_name": "F1K Firmware v2.00",
-      "firmware_code": "F1K_200",
-      "firmware_link": "https://github.com/melihkarakelle/FlexiTimer_Files/raw/main/firmwares/F1K_v2_00.zip",
-      "html_link": "https://raw.githubusercontent.com/melihkarakelle/FlexiTimer_Files/main/htmls/F1K_v2.00.html",
-      "firmware_type": "firmware",
-      "hardware": "nRF52832-v3-LoRa"
-    },
-    {
       "firmware_name": "F1C Firmware v2.00",
       "firmware_code": "F1C_200",
       "firmware_link": "https://github.com/melihkarakelle/FlexiTimer_Files/raw/main/firmwares/F1C_v2_00.zip",
@@ -50,10 +26,42 @@
       "hardware": "nRF52832-v3-LoRa"
     },
     {
+      "firmware_name": "F1E Firmware v2.00",
+      "firmware_code": "F1E_200",
+      "firmware_link": "https://github.com/melihkarakelle/FlexiTimer_Files/raw/main/firmwares/F1E_v2_00.zip",
+      "html_link": "https://raw.githubusercontent.com/melihkarakelle/FlexiTimer_Files/main/htmls/F1E_v2.00.html",
+      "firmware_type": "firmware",
+      "hardware": "nRF52832-v3-LoRa"
+    },
+    {
+      "firmware_name": "F1G Firmware v2.00",
+      "firmware_code": "F1G_200",
+      "firmware_link": "https://github.com/melihkarakelle/FlexiTimer_Files/raw/main/firmwares/F1G_v2_00.zip",
+      "html_link": "https://raw.githubusercontent.com/melihkarakelle/FlexiTimer_Files/main/htmls/F1G_v2.00.html",
+      "firmware_type": "firmware",
+      "hardware": "nRF52832-v3-LoRa"
+    },
+    {
+      "firmware_name": "F1H Firmware v2.00",
+      "firmware_code": "F1H_200",
+      "firmware_link": "https://github.com/melihkarakelle/FlexiTimer_Files/raw/main/firmwares/F1H_v2_00.zip",
+      "html_link": "https://raw.githubusercontent.com/melihkarakelle/FlexiTimer_Files/main/htmls/F1H_v2.00.html",
+      "firmware_type": "firmware",
+      "hardware": "nRF52832-v3-LoRa"
+    },
+    {
       "firmware_name": "F1J Firmware v2.00",
       "firmware_code": "F1J_200",
       "firmware_link": "https://github.com/melihkarakelle/FlexiTimer_Files/raw/main/firmwares/F1J_v2_00.zip",
       "html_link": "https://raw.githubusercontent.com/melihkarakelle/FlexiTimer_Files/main/htmls/F1J_v2.00.html",
+      "firmware_type": "firmware",
+      "hardware": "nRF52832-v3-LoRa"
+    },
+    {
+      "firmware_name": "F1K Firmware v2.00",
+      "firmware_code": "F1K_200",
+      "firmware_link": "https://github.com/melihkarakelle/FlexiTimer_Files/raw/main/firmwares/F1K_v2_00.zip",
+      "html_link": "https://raw.githubusercontent.com/melihkarakelle/FlexiTimer_Files/main/htmls/F1K_v2.00.html",
       "firmware_type": "firmware",
       "hardware": "nRF52832-v3-LoRa"
     },
@@ -78,14 +86,6 @@
       "firmware_code": "F1S_200",
       "firmware_link": "https://github.com/melihkarakelle/FlexiTimer_Files/raw/main/firmwares/F1S_v2_00.zip",
       "html_link": "https://raw.githubusercontent.com/melihkarakelle/FlexiTimer_Files/main/htmls/F1S_v2.00.html",
-      "firmware_type": "firmware",
-      "hardware": "nRF52832-v3-LoRa"
-    },
-    {
-      "firmware_name": "F1E Firmware v2.00",
-      "firmware_code": "F1E_200",
-      "firmware_link": "https://github.com/melihkarakelle/FlexiTimer_Files/raw/main/firmwares/F1E_v2_00.zip",
-      "html_link": "https://raw.githubusercontent.com/melihkarakelle/FlexiTimer_Files/main/htmls/F1E_v2.00.html",
       "firmware_type": "firmware",
       "hardware": "nRF52832-v3-LoRa"
     }

@@ -3261,6 +3261,7 @@
 
     // Number input modal kapat
     function closeNumberInputModal() {
+        stopServoHold();   // the timer puts the servo back within 5 s
         document.getElementById('numberInputModal').classList.remove('show');
         currentEditingInput = null;
         currentInputString = '';
@@ -3282,10 +3283,13 @@
     }
 
     // ===== Servo Test (SET_SERVO_POS) =====
-    // The app answers every test with onServoTestResult(servo, ok, message). The timer is armed from
-    // power-on, so firmware v2.01 puts the servo back where it was 5 s after the last Test press.
+    // The app answers every test with onServoTestResult(servo, ok, message). The timer puts a tested
+    // servo back where it was 5 s after the last SET_SERVO_POS. The number pop-up repeats the command
+    // while it is open (servo hold below); the servo returns on its own when the repeats stop.
     var SERVO_TEST_ANSWER_MS = 3000;
-    var SERVO_TEST_OK_TEXT = 'Moved — returns in 5 s';
+    var SERVO_TEST_OK_TEXT = 'Moved';
+    var SERVO_HOLD_REPEAT_MS = 2000;   // after each answer; must stay well under the timer's 5 s
+    var SERVO_HOLD_TEXT = 'Holding — returns when closed';
     var SAVE_FIRST_NOTE = 'Save first — the timer tests the saved pin mapping';
     var pendingServoTests = {};   // servo name → { onResult, timer }
 
@@ -3315,6 +3319,45 @@
         delete pendingServoTests[servo];
         p.onResult(!!ok, ok ? SERVO_TEST_OK_TEXT : (message || 'Refused by the timer'));
     }
+
+    // ----- Servo hold: keeps the tested position while the number pop-up is open -----
+    // Repeats the last TESTED value, never the digits being typed. Any failed repeat ends the hold.
+    var servoHold = null;   // { servo, us, onStatus, timer }
+    function startServoHold(servo, us, onStatus) {
+        stopServoHold();
+        var hold = servoHold = { servo: servo, us: us, onStatus: onStatus, timer: null };
+        var first = true;
+        function send() {
+            hold.timer = null;
+            sendServoTest(hold.servo, hold.us, function(state, text) {
+                if (servoHold !== hold) return;          // closed or replaced meanwhile
+                if (state === null) {
+                    if (first) onStatus(null, text);
+                    return;
+                }
+                if (!state) {
+                    servoHold = null;
+                    onStatus(false, text);
+                    return;
+                }
+                if (first) onStatus(true, SERVO_HOLD_TEXT);
+                first = false;
+                hold.timer = setTimeout(send, SERVO_HOLD_REPEAT_MS);
+            });
+        }
+        send();
+    }
+    function stopServoHold() {
+        if (servoHold && servoHold.timer) clearTimeout(servoHold.timer);
+        servoHold = null;
+    }
+    // App in the background: the repeats would stall and move the servo again later. End the hold.
+    document.addEventListener('visibilitychange', function() {
+        if (!document.hidden || !servoHold) return;
+        var onStatus = servoHold.onStatus;
+        stopServoHold();
+        onStatus(false, 'Test ended — press Test again');
+    });
 
     // Pin mapping the timer is running with (as loaded / last saved). The Test buttons address the
     // timer's SAVED mapping, so a test with unsaved pin changes would move a different servo than
@@ -3386,7 +3429,7 @@
         }
         var pwmUs = Math.round(numValue);
 
-        sendServoTest(info.servoName, pwmUs, function(state, text) {
+        startServoHold(info.servoName, pwmUs, function(state, text) {
             testBtn.classList.remove('test-success', 'test-error');
             if (state === null) {
                 showNumberStatus('neutral', '⏳ ' + text);

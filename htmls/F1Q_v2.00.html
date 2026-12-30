@@ -2105,6 +2105,8 @@
                         <li><strong>Normal:</strong> plug the ESC into its port with the red wire in. The timer is powered from the socket (the ESC's BEC). Park servo power-off does nothing with this wiring.</li>
                         <li><strong>Servo power-off in Park:</strong> take the ESC's red wire out of the plug and feed the BEC (+ and −) into the timer's battery input.</li>
                         <li>Never combine the socket wiring with a separate timer battery.</li>
+                        <li><strong>SidusEL limiter:</strong> EL (white) to S of the Limiter Port, SWC (red) to S of the Start Switch Port, GND (black) to −. Limiter Type: Active low – switch / open drain. Also fit the ground wire to the battery negative shown in the SidusEL wiring diagram.</li>
+                        <li>⚠️ Never plug the SidusEL's 3-pin plug straight into a servo port: its middle (red) wire is the switch input, but the middle pin of the port is +5 V.</li>
                     </ul>
                 </div>
             </div>
@@ -4092,7 +4094,7 @@
                 note.textContent = '⚠️ Pick the port the limiter\'s stop output is wired to, or the stop signal is ignored.';
             } else {
                 note.className = 'field-note';
-                note.textContent = 'The motor stops at the first of: the limiter\'s stop signal (active ≥ 10 ms), the motor time, RDT, auto-DT.';
+                note.textContent = 'The motor stops at the first of: the limiter\'s stop signal (active ≥ 5 ms), the motor time, RDT, auto-DT.';
             }
         }
         updatePinDiagram();
@@ -4668,12 +4670,12 @@
         'limiter-type': {
             icon: '🛑',
             title: 'Limiter Stop Input Type',
-            description: "Electrical type of the energy limiter's stop output:\n\n• None: no stop input. The motor stops at the Motor Time, on RDT or on auto-DT.\n• Active low – switch / open drain: internal pull-up (e.g. MS Limiter, ~30 ms active-low pulse).\n• Active low – push-pull: driven output, no pull.\n• Active high – push-pull: driven output, internal pull-down.\n\nA stop counts only when the level is active for at least 10 ms, so ESC switching noise cannot stop the motor. An accepted stop is latched: the motor stays off.\n\n⚠️ The timer input is not 5 V tolerant: a limiter output that drives 5 V needs a 10 kΩ series resistor in the cable."
+            description: "Electrical type of the energy limiter's stop output:\n\n• None: no stop input. The motor stops at the Motor Time, on RDT or on auto-DT.\n• Active low – switch / open drain: internal pull-up (e.g. SidusEL, 20 ms pulse; MS Limiter, ~30 ms pulse).\n• Active low – push-pull: driven output, no pull.\n• Active high – push-pull: driven output, internal pull-down.\n\nA stop counts only when the level is active for at least 5 ms, so ESC switching noise cannot stop the motor. An accepted stop is latched: the motor stays off.\n\n⚠️ The timer input is not 5 V tolerant: a limiter output that drives 5 V needs a 10 kΩ series resistor in the cable."
         },
         'limiter-pin': {
             icon: '🛑',
             title: 'Limiter Port',
-            description: "Servo port the limiter's stop output is wired to (signal to S, ground to −). Only used when a Limiter Type is selected.\n\nThe EDIC-approved limiter sits inline in the ESC signal and cuts the motor itself; this input makes the timer jump to the MS row at the same moment and lock the motor."
+            description: "Servo port the limiter's stop output is wired to (signal to S, ground to −). Only used when a Limiter Type is selected.\n\nOn the stop signal the timer stops the motor, jumps to the MS row and locks the motor.\n\n⚠️ Some limiters sit inline in the ESC signal and also cut the motor themselves. Others, like the SidusEL, only measure and send a short stop pulse: with those the motor stops at the energy limit ONLY if this port and the type are set.\n\nSidusEL: EL → S of this port, SWC → S of the start switch port, GND → −, type \"Active low – switch / open drain\"."
         },
         'bec-alarm': {
             icon: '🔋',
